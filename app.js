@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01c';
+const APP_VER = 'v2.01d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -228,11 +228,12 @@ function btRows(list, key) {
 function btLog() {
   const L2 = parseLog(data.tabs['일자별기록']);
   if (!L2) return `<div class="lg-box"><div class="dim small">아직 기록이 없어요 <span class="tiny">(서버 RC228 뒤 다음 게시부터)</span></div></div>`;
+  if (ROLE === 'user') btLogKind = 'IBS3';   // v2.01d: 사용자 백테스트 = IBS3만
   const all = L2.bt[btLogKind] || [];
   const years = [...new Set(all.map((e) => e.d.slice(0, 4)))].sort().reverse();
   const yr = years.includes(btLogYear) ? btLogYear : years[0];
   const list = all.filter((e) => e.d.slice(0, 4) === yr);
-  return `<div class="lg-box"><div class="lg-tg"><button class="mini${btLogKind === 'IBS3' ? '' : ' ghost'}" data-act="bl-k" data-k="IBS3">IBS3</button><button class="mini${btLogKind === 'TAIL' ? '' : ' ghost'}" data-act="bl-k" data-k="TAIL">TAIL</button><span class="dim small">체결·매도 있던 날만</span></div>
+  return `<div class="lg-box"><div class="lg-tg">${ROLE === 'user' ? '<span class="mini">IBS3</span>' : `<button class="mini${btLogKind === 'IBS3' ? '' : ' ghost'}" data-act="bl-k" data-k="IBS3">IBS3</button><button class="mini${btLogKind === 'TAIL' ? '' : ' ghost'}" data-act="bl-k" data-k="TAIL">TAIL</button>`}<span class="dim small">체결·매도 있던 날만</span></div>
     <div class="lg-yr">${years.map((y) => y === yr ? `<b>${esc(y)}</b>` : `<a data-act="bl-y" data-y="${esc(y)}">${esc(y)}</a>`).join('')}</div>
     <div class="dim small">${esc(yr || '')}년 ${list.length}줄 · 전체 ${all.length}줄</div>${btRows(list, btLogKind + yr)}</div>`;
 }
@@ -2217,6 +2218,7 @@ function rwBasis(lr, L) {
 function btSplitHead(b, kind) {
   const sp = b.split, live = sp ? (sp['l' + kind] || btSplit(kind)) : btSplit(kind), used = sp ? (sp[kind] || live) : live;
   const name = `<span>${esc(kind)}</span>`;
+  if (ROLE === 'user') return used ? `<span class="bts-h">${name}<span class="spn2">분할 ${esc(used)}회</span></span>` : name;   // v2.01d: 사용자는 보기만 (백테스트 값은 관리자 공통)
   if (!live) return name;   // v12.29e: 백테스트 탭에 '분할수' 줄이 아직 없어도(서버가 다시 게시하기 전) 버튼은 보임
   const pend = btsPend[kind];
   if (pend && (Date.now() - pend.at > 30 * 60e3 || pend.v === used)) { delete btsPend[kind]; ls('soxl2_bts_pend', JSON.stringify(btsPend)); }
@@ -2328,10 +2330,12 @@ function viewBt() {
   const fake = (c) => /^배수 /.test(c.key) && /^\(?빈칸\)?$/.test(c.a.trim()) && /^1(\.0+)?$/.test(c.b.trim());
   b.changes = b.changes.filter((c) => !fake(c));
   const no = NOORIG(); if (no) { b.tabErr = false; b.changes = []; }
+  const UB = ROLE === 'user';   // v2.01d (관리자 2027-01-01 20:54): 사용자 백테스트는 IBS3만
+  if (UB) b.changes = b.changes.filter((c) => c.kind !== 'TAIL');
   const n = b.changes.length;
   const hero = `<div class="card hero c-${b.tabErr ? 'warn' : 'ok'}">
     <div class="state bt-st"><span class="dot"></span><span>${no ? '파이썬 백테스트 <small class="dim">(원본 비교 없음)</small>' : b.tabErr ? '설정 탭을 읽지 못해 백테스트파일 결과만' : n ? '파이썬 ' + n + '곳이 <span class="nw">백테스트<small>(파일)</small></span>와 다름' : '파이썬 = <span class="nw">백테스트<small>(파일)</small></span>'}</span></div>
-    <div class="note2 mt8"><span>기간</span><b>${esc(b.period)} (${esc(b.years)})</b>${b.start ? `<span>시작일</span><b>${btStartBox(b.start)}</b>` : ''}<span>시드</span><b>${esc(String(b.seedNote || '$10,000').replace(/^가상\s*시드\s*/, ''))}</b><span>엔진</span><b>파이썬</b></div>
+    <div class="note2 mt8"><span>기간</span><b>${esc(b.period)} (${esc(b.years)})</b>${b.start ? `<span>시작일</span><b>${UB ? esc(b.start.used || b.start.date || b.start.v || '') : btStartBox(b.start)}</b>` : ''}<span>시드</span><b>${esc(String(b.seedNote || '$10,000').replace(/^가상\s*시드\s*/, ''))}</b><span>엔진</span><b>파이썬</b></div>
     ${b.changes.length ? `<div class="chips mt8">${b.changes.map((c) => chip('warn', `${c.kind} ${c.key} ${c.a}→${c.b}`)).join('')}</div>` : ''}
     <div class="when lg-when"><span>${esc(ago(b.updated))} · 설정 탭을 고치면 다음 게시 때 다시 계산</span><button class="mini${btLogOpen ? '' : ' ghost'}" data-act="bl-open">일자별 기록</button></div>${btLogOpen ? btLog() : ''}</div>`;
   const KP = ['최종 자산', '총수익률', '연평균 수익률', '최대 낙폭(MDD)', '매수 횟수', '올인 횟수', '올인 일수', '매도 횟수', '승률(매도 기준)', '매도당 평균 손익', '평균 보유일', '최장 보유일'];
@@ -2385,7 +2389,7 @@ function viewBt() {
   const foot = `<div class="dim tiny mt8">백테스트는 과거 일봉으로 시트 규칙을 그대로 돌린 결과입니다(번 돈을 다시 넣는 복리, LOC 체결 = 종가 기준, 수수료 포함). 자산이 커질수록 실제로는 체결가가 밀릴 수 있고, 예수금 부족·수동 매매는 반영되지 않습니다.</div>`;
   // RC204a 양도세: 설정 탭 조건만, 전략별 기본공제. 칸 = IBS3 | TAIL, 큰 글씨 = 세금(원), 아래 작은 글씨 = 그해 실현손익($)
   // v12.17z: 합계 열(IBS3+TAIL) 크게, IBS3·TAIL은 작게. 서버가 합계를 안 주면(옛 RC) 예전 두 칸 그대로
-  const hasSum = b.tax.some((t) => t.sum);
+  const hasSum = !UB && b.tax.some((t) => t.sum);
   // 좁은 화면: '₩473,455,380' → '4억 7,346만' (넓은 화면은 원 단위 그대로)
   const won = (v) => {
     const n = Number(String(v || '').replace(/[₩,\s]/g, ''));
@@ -2394,15 +2398,15 @@ function viewBt() {
     const short = eok ? `${eok}억${rest ? ' ' + rest.toLocaleString('en-US') + '만' : ''}` : `${man.toLocaleString('en-US')}만`;
     return `<span class="wl">${esc(v)}</span><span class="ws">${esc(short)}</span>`;
   };
-  const cell = (t, g) => `<div class="v">${b.tax.some((x) => x.sum) ? won(t) : esc(t || '-')}<div class="n dim">${esc(g || '')}</div></div>`;
+  const cell = (t, g) => `<div class="v">${hasSum ? won(t) : esc(t || '-')}<div class="n dim">${esc(g || '')}</div></div>`;
   const sumCell = (v) => hasSum ? `<div class="v tsum">${won(v)}</div>` : '';
-  const taxRows = b.tax.map((t) => `<div>${esc(t.y)}<span class="fx">${esc(String(t.fx || '').replace(/\s*\(추정\)$/, ''))}${/\(추정\)$/.test(String(t.fx || '')) ? '<i class="est">추정</i>' : ''}</span></div>${cell(t.tF, t.gF)}${cell(t.tS, t.gS)}${sumCell(t.sum)}`).join('');
-  const taxSum = b.taxSum ? `<div><b>합계</b></div>${cell(b.taxSum.tF, b.taxSum.gF)}${cell(b.taxSum.tS, b.taxSum.gS)}${sumCell(b.taxSum.sum)}` : '';
+  const taxRows = b.tax.map((t) => `<div>${esc(t.y)}<span class="fx">${esc(String(t.fx || '').replace(/\s*\(추정\)$/, ''))}${/\(추정\)$/.test(String(t.fx || '')) ? '<i class="est">추정</i>' : ''}</span></div>${cell(t.tF, t.gF)}${UB ? '' : cell(t.tS, t.gS)}${sumCell(t.sum)}`).join('');
+  const taxSum = b.taxSum ? `<div><b>합계</b></div>${cell(b.taxSum.tF, b.taxSum.gF)}${UB ? '' : cell(b.taxSum.tS, b.taxSum.gS)}${sumCell(b.taxSum.sum)}` : '';
   // v12.31e (운용자 12-31 10:04): 양도세 표도 접기
   const tax = b.tax.length ? `<div class="card"><details class="btfold"><summary class="subh">양도세 <span class="dim">펼치기 · 전략별 공제 · 다음 해 5월 납부</span><span class="caret">▾</span></summary>
-      <div class="sg tax${hasSum ? ' tax4' : ''}"><div class="h">연도 <span class="dim">· 환율</span></div><div class="h v th2">IBS3</div><div class="h v th2">TAIL</div>${hasSum ? '<div class="h v th2 ths">합계</div>' : ''}${taxRows}${taxSum}</div>
+      <div class="sg tax${hasSum ? ' tax4' : ''}${UB ? ' tax2' : ''}"><div class="h">연도 <span class="dim">· 환율</span></div><div class="h v th2">IBS3</div>${UB ? '' : '<div class="h v th2">TAIL</div>'}${hasSum ? '<div class="h v th2 ths">합계</div>' : ''}${taxRows}${taxSum}</div>
       <div class="dim tiny mt8">큰 글씨 = 세금(원), 작은 글씨 = 그해 실현손익(달러). ${esc(b.taxNote)}</div></details></div>` : '';
-  return `<div class="bt">${hero}<div class="cols eq"><div>${one('IBS3', 0, 1)}</div><div>${one('TAIL', 2, 3)}</div></div>${tax}${hold}${foot}</div>`;
+  return `<div class="bt">${hero}${UB ? `<div>${one('IBS3', 0, 1)}</div>` : `<div class="cols eq"><div>${one('IBS3', 0, 1)}</div><div>${one('TAIL', 2, 3)}</div></div>`}${tax}${hold}${foot}</div>`;
 }
 function viewHist() {
   const h = parseHist(data.tabs['기록']);

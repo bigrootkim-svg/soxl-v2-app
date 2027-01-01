@@ -869,3 +869,4 @@ button.mini.warnb{background:rgba(248,113,113,.12)}
 .joinf input{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--fg);font-size:15px;margin-top:4px}
 button.wide{width:100%;margin-top:12px}
 .joinf button.primary{background:var(--accent);color:#0b1020;border:0;border-radius:12px;padding:12px;font-size:15px;font-weight:700}
+.bt .sg.tax.tax2{grid-template-columns:minmax(0,1fr) auto}
