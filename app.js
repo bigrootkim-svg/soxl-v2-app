@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01j';
+const APP_VER = 'v2.01k';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1008,8 +1008,19 @@ function viewAccounts() {
   const owners = OWN_ORDER.filter((k) => seen.has(k)).concat([...seen].filter((k) => !OWN_ORDER.includes(k)).sort());
   const live = (k) => a.accts.some((x) => OWN(x.code) === k && x.real);
   ownerSeqSort(owners); owners.sort((x, y) => (live(y) ? 1 : 0) - (live(x) ? 1 : 0));   // v12.26d: 실계좌 명의자 먼저, 그다음 계좌목록 순서
+  // v2.01k (관리자 2027-01-01 22:06): 관리 › 계좌 전체 = 먼저 사용자 → 누르면 그 사용자의 명의자 → 계좌
+  let utabs = '';
+  if (ROLE === 'admin' && view === 'm_all') {
+    const om = muOwnerMap(), uOf = (k) => om[k] || 'ADMIN';
+    const users = ['ADMIN'].concat(muUsers().filter((u) => u.state !== '대기').map((u) => u.uid));
+    const cntU = (u) => a.accts.filter((x) => uOf(OWN(x.code)) === u).length, liveU = (u) => a.accts.some((x) => uOf(OWN(x.code)) === u && x.real);
+    if (!users.includes(userTab)) userTab = 'ADMIN';
+    utabs = `<div class="utabs">${users.map((u) => `<button data-act="utab" data-u="${esc(u)}" class="${u === userTab ? 'on' : ''}">${esc(u === 'ADMIN' ? '관리자' : u)}<span class="uc">${cntU(u)}</span>${liveU(u) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
+    for (let i = owners.length - 1; i >= 0; i--) if (uOf(owners[i]) !== userTab) owners.splice(i, 1);
+    if (!owners.length) return `${utabs}<div class="card empty">${esc(userTab)} 사용자는 아직 계좌가 없어요<br><span class="dim">명의자: ${Object.keys(om).filter((k) => om[k] === userTab).map(esc).join(', ') || '없음'}</span></div>`;
+  }
   if (!owners.includes(ownerTab)) ownerTab = owners[0] || '';
-  const otabs = `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}${live(k) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
+  const otabs = utabs + `<div class="otabs">${owners.map((k) => `<button data-act="otab" data-o="${esc(k)}" class="${k === ownerTab ? 'on' : ''}">${esc(k)}${live(k) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
   const pick = (x) => ownerTab === '전체' || OWN(x.code) === ownerTab;
   const ixs = (L0) => L0.sort((x, y) => acctIx(x.code) - acctIx(y.code));   // v12.26d: 카드도 계좌목록 순서
   const real = ixs(a.accts.filter((x) => x.real && pick(x))), sim = ixs(a.accts.filter((x) => !x.real && pick(x)));
@@ -2297,6 +2308,8 @@ document.addEventListener('change', (ev) => { if (ev.target.id === 'btDate') btC
 document.addEventListener('click', (ev) => {
   const ob = ev.target.closest && ev.target.closest('[data-act="otab"]');
   if (ob) { ownerTab = ob.dataset.o; render(); window.scrollTo({ top: 0 }); return; }
+  const ub = ev.target.closest && ev.target.closest('[data-act="utab"]');
+  if (ub) { userTab = ub.dataset.u; ownerTab = ''; render(); window.scrollTo({ top: 0 }); return; }
   const b = ev.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'bt-save') { let v = ($('btDate') || {}).value || ''; if (v && btCheck()) {   // v12.24g: 휴장일 → 그 뒤 첫 거래일로 저장
     const n = isTD(v) ? v : nextTD(v); if (n !== v) { const i = $('btDate'); if (i) i.value = n; btHoliday = `${v.slice(5)} 휴장 → ${n.slice(5)}로 저장`; } else btHoliday = ''; v = n; btSave(v); } }
@@ -2679,7 +2692,7 @@ function muStat() {   // 사용자별 계좌·실전·시드·잔액
       seed: num(String(r[4]).replace(/[,$]/g, '')) || 0, st: res[id] || '모의', lv }); });
   return by;
 }
-let msumOpen = {};   // v2.01i (관리자 2027-01-01 21:48): 한눈에 · 사용자별 줄을 누르면 그 사용자 계좌 세부
+let msumOpen = {}, userTab = 'ADMIN';   // v2.01i (관리자 2027-01-01 21:48): 한눈에 · 사용자별 줄을 누르면 그 사용자 계좌 세부
 function msumDetail(b) {
   if (!b.list.length) return '<div class="ms-d"><div class="dim small">계좌 없음</div></div>';
   const stc = (x) => x === '실전' ? 'ok' : /조회/.test(x) ? 'warn' : 'skip';
