@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01v';
+const APP_VER = 'v2.01w';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1929,7 +1929,7 @@ function acctOpenNew() {
     <label>전략</label><div class="seg2" id="acKind">${muKinds().map((k, i) => `<span data-v="${k}" class="${i ? '' : 'on'}">${k}</span>`).join('')}</div>
     <label>분할수 <span class="dim">(등록 뒤엔 새로 시작할 때만 바꿈)</span></label><div class="seg2" id="acSplit" data-follow="1">${splitSeg(muKinds()[0], splitDefault(muKinds()[0]))}</div>
     </div></div>
-    <div class="ackey"><div class="acsec">메리츠 앱키</div>
+    <div class="ackey"><div class="acsec">메리츠 앱키</div><div class="tiny dim">메리츠증권 오픈API 포털에서 발급받은 앱키·시크릿·만료일</div>
     <div class="seg2" id="acKM"><span data-v="sim" class="on">앱키 없음 · 모의</span><span data-v="key">앱키 있음 · 조회 전용</span></div>
     <div class="tiny dim mt8" id="acKMt">🧪 파이썬 장부로 주문을 계산·기록만 해요 · 증권사 조회·주문 없음 · 앱키는 나중에 계좌 바꾸기에서 넣을 수 있어요</div>
     <div class="acgrid" id="acKeyBox" hidden><div>
@@ -1981,7 +1981,7 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     <div class="tiny dim">지금 시드 ${curSeed == null ? '-' : USD0(curSeed)} · 시작일 ${esc(a.start || '-')} · 분할수 ${esc(String(splitOfAcct(id, a.kind)))}회${(() => { const f = feeOfAcct(id, String(a.kind || '').trim().toUpperCase()); return f ? ' · ' + esc(FEE_T(f)) + (f.own ? ' (이 계좌 실제 체결로 맞춤)' : ' (전략 기본값)') : ''; })()} · 바꾸면 그날부터 이 시드로 장부를 새로 계산(새로 시작) · 6시간 안 되돌리기</div>${lock}
     <div class="row"><button type="button" data-ac="restart"${heldN > 0 ? ' disabled' : ''}>새로 시작으로 저장</button></div>
     </div><div>
-    <div class="acsec">③ 메리츠 앱키</div>
+    <div class="acsec">③ 메리츠 앱키</div><div class="tiny dim">메리츠증권 오픈API 포털에서 발급받은 앱키·시크릿·만료일</div>
     ${acctField('acKey', '앱키 <span class="dim">(등록·교체)</span>', '', 'type="password" autocomplete="off"')}
     ${acctField('acSec', '시크릿', '', 'type="password" autocomplete="off"')}
     ${acctField('acExp', '만료일', '', 'type="date"')}
