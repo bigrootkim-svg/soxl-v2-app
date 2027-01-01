@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01z';
+const APP_VER = 'v2.01za';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1879,7 +1879,18 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
   ls('soxl2_acct_reqs', JSON.stringify(acctReqs));
   const seed = (a) => { const bal = num(String(a.bal || '').replace(/[$,\s]/g, ''));   // RC299: 증률 없음
     return bal == null ? null : Math.ceil(bal - 1e-9); };
-  const rows = st.acct.slice().sort(byCode((a) => a.code)).map((a) => {
+  // v2.01za (운용자 01-02 01:52): 관리 › 설정 › 계좌목록 = 사용자를 고르면 그 사용자의 명의자 계좌 전부
+  let utabs = '', accts = st.acct.slice();
+  if (ROLE === 'admin' && view === 'm_set') {
+    const om = muOwnerMap(), uOf = (k) => om[k] || 'ADMIN';
+    const users = ['ADMIN'].concat(muUsers().filter((u) => u.state !== '대기').map((u) => u.uid));
+    if (!users.includes(userTab)) userTab = 'ADMIN';
+    const cntU = (u) => st.acct.filter((x) => uOf(OWN(String(x.code))) === u).length;
+    const liveU = (u) => st.acct.some((x) => uOf(OWN(String(x.code))) === u && R.status[String(x.code)] === '실전');
+    utabs = `<div class="utabs">${users.map((u) => `<button data-act="utab" data-u="${esc(u)}" class="${u === userTab ? 'on' : ''}">${esc(u === 'ADMIN' ? '관리자' : u)}<span class="uc">${cntU(u)}</span>${liveU(u) ? '<i class="odot"></i>' : ''}</button>`).join('')}</div>`;
+    accts = accts.filter((x) => uOf(OWN(String(x.code))) === userTab);
+  }
+  const rows = accts.sort(byCode((a) => a.code)).map((a) => {
     const id = String(a.code), stt = R.status[id] || '', name = String(a.name || '').trim() || id, on = String(a.use).trim() !== '꺼짐';
     const tag = stt === '실전' ? '<span class="tag live">실전</span>' : stt === '조회 전용' ? '<span class="tag ro">조회</span>' : '<span class="tag">모의</span>';   // v1.01d (RC338)
     const pend = Object.values(acctReqs).some((q) => q.id === id) ? '<span class="tag ref">처리 중</span>' : '';
@@ -1892,9 +1903,9 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
   const recent = R.res.slice(0, 3).map((x) => `<div class="tiny ${/^(RC297_(REGISTERED|NO_KEY|KEY_ADDED|KEY_REPLACED|LIVE_SET|SIM_SET)|RC338_REGISTERED)/.test(x.code) ? 'dim' : 't-warn'}">${esc(x.when)} ${esc(x.id)} · ${esc(ACCT_RES_KO[x.code] || x.note || x.code)}</div>`).join('');
   const waiting = Object.keys(acctReqs).length ? '<div class="tiny dim mt8">요청은 서버가 1~2분 안에 처리해요 (장 시간 앞뒤에는 그 뒤에)</div>' : '';
   const nopub = R.pub ? '' : '<div class="tiny t-warn mt8">서버 연결 준비가 아직 안 됐어요 — 잠시 뒤 ↻로 다시 열어 주세요</div>';
-  return `<div class="sec">계좌목록 <span class="dim">● 운용 켜짐 · 시작일 · 시작 시드 · 🐍 파이썬 실주문</span></div><div class="card">
+  return `${ROLE === 'admin' && view === 'm_set' ? '' : '<div class="sec">계좌목록 <span class="dim">● 운용 켜짐 · 시작일 · 시작 시드 · 🐍 파이썬 실주문</span></div>'}${utabs}<div class="card">${rows ? '' : '<div class="dim small pad">이 사용자는 아직 계좌가 없어요</div>'}
     <div class="acc1 hd"><span></span><span><span class="nmh1">이름 · ID</span><span class="nmh2">이름</span></span><span class="aid2">ID</span><span>명의자</span><span></span><span>전략·분할</span><span>시작일</span><span class="r">시작 시드</span></div>${rows}
-    <button class="newbtn" data-act="ac-new">＋ 계좌 등록</button>${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
+    ${ROLE === 'admin' && view === 'm_set' ? '' : (ROLE === 'user' && muMe().accts && st.acct.length >= muMe().accts) ? `<div class="tiny dim pad">계좌 수 한도(${muMe().accts}개)를 다 썼어요 · 늘리려면 관리자에게</div>` : '<button class="newbtn" data-act="ac-new">＋ 계좌 등록</button>'}${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
 }
 function acctDlg() {
   let d = $('acctDlg');
@@ -2189,7 +2200,7 @@ async function pairFromHash() {
 let stratSub = ls('soxl2_strat_sub') || 'set';
 function viewStrat() {
   const B = (v, t) => `<button data-sv="${v}" class="${stratSub === v ? 'on' : ''}">${t}</button>`;   // v12.25b: 계좌설정 · 전략설정 · 백테스트
-  const seg = `<div class="subseg">${B('acct', '계좌설정')}${B('set', '전략설정')}${B('bt', '백테스트')}</div>`;
+  const seg = `<div class="subseg">${B('acct', view === 'm_set' ? '계좌목록' : '계좌설정')}${B('set', '전략설정')}${B('bt', '백테스트')}</div>`;
   return seg + (stratSub === 'bt' ? viewBt() : stratSub === 'acct' ? viewSet('acct') : viewSet());
 }
 function parseBt(rows) {
@@ -2757,6 +2768,7 @@ function viewUserStrat() {
   const st = parseSet(data.tabs['설정']);
   return seg + muOwnerCard() + (st ? acctList(st, null) : '<div class="card empty">설정을 아직 받지 못했어요</div>');
 }
+function muMyAcctCount() { const st = parseSet(data.tabs['설정']); return st && st.acct ? st.acct.length : 0; }
 function muOwnerCard() {
   const me = muMe();
   const cnt = muOwnerAcctCount();
@@ -2765,7 +2777,7 @@ function muOwnerCard() {
       <button class="mini" data-act="ow-edit" data-o="${esc(x.id)}" data-n="${esc(x.name)}">이름 바꾸기</button>
       <button class="mini ${n ? 'off' : 'warnb'}" data-act="ow-del" data-o="${esc(x.id)}" data-n="${esc(x.name)}" data-c="${n}">삭제</button></span></div>`; }).join('');
   return `<div class="sec">명의자</div><div class="card rows">${rows || '<div class="dim small pad">아직 없어요 — 먼저 명의자를 등록하세요</div>'}
-    <button class="newbtn" data-act="ow-new">＋ 명의자 등록</button></div>`;
+    ${me.accts && muMyAcctCount() >= me.accts ? `<div class="tiny dim pad">계좌 수 한도(${me.accts}개)가 차서 명의자를 더 등록할 수 없어요 · 늘리려면 관리자에게</div>` : '<button class="newbtn" data-act="ow-new">＋ 명의자 등록</button>'}</div>`;
 }
 async function muOwnerNew(uid) {
   const oid = (prompt('명의자 ID (영문 대문자·숫자 1~12자, 등록 뒤 고정)\n예: MOM, YUN2') || '').trim().toUpperCase(); if (!oid) return;
@@ -2810,7 +2822,9 @@ let msumOpen = {}, userTab = 'ADMIN';   // v2.01i (관리자 2027-01-01 21:48): 
 function msumDetail(b) {
   if (!b.list.length) return '<div class="ms-d"><div class="dim small">계좌 없음</div></div>';
   const stc = (x) => x === '실전' ? 'ok' : /조회/.test(x) ? 'warn' : 'skip';
-  return `<div class="ms-d">${b.list.map((a) => { const lv = a.lv, sp = splitOfAcct(a.id, a.kind);
+  // v2.01za (운용자 01-02 01:56): 실전 먼저, 그다음 등록 순서('설정' 탭 줄 순서)
+  const ordered = b.list.map((a, i) => ({ a, i })).sort((x, y) => ((y.a.st === '실전') - (x.a.st === '실전')) || (x.i - y.i)).map((x) => x.a);
+  return `<div class="ms-d">${ordered.map((a) => { const lv = a.lv, sp = splitOfAcct(a.id, a.kind);
     return `<div class="ms-a${a.run === '꺼짐' ? ' sim' : ''}"><div class="ms-h"><span><b>${esc(a.name)}</b> <span class="dim tiny">${esc(a.id)} · 명의자 ${esc(a.owner)}</span></span><span class="chips">${chip(stc(a.st), a.st === '조회 전용' ? '조회' : a.st)}${a.run === '꺼짐' ? chip('skip', '운용 꺼짐') : ''}</span></div>
       <div class="ms-g"><span>전략<b>${esc(a.kind)}${sp ? ' · ' + esc(sp) + '회' : ''}</b></span><span>시드<b>${esc(USD0(a.seed))}</b></span>
       <span>잔액<b>${lv && lv.tot ? esc(USD0(lv.tot)) : '-'}</b></span><span>이체가능<b>${lv && lv.frcr != null && lv.tot ? esc(USD0(lv.frcr)) : '-'}</b></span>
