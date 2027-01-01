@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01o';
+const APP_VER = 'v2.01p';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2660,8 +2660,10 @@ function viewUserHome() {
   const px = live && live.c != null ? `<div class="hero-px">SOXL <b>${esc(P(live.c))}</b> <span class="dim small">시 ${esc(P(live.o))} · 고 ${esc(P(live.h))} · 저 ${esc(P(live.l))} · ${esc(live.at)} 조회</span></div>` : '';
   const issues = []; Object.keys(s.acct).forEach((a) => s.acct[a].forEach((r) => { if (r.kind === 'bad' || r.kind === 'warn') issues.push({ k: r.kind, t: `${NAME(a)} ${stageName({ name: r.stage })}`, d: koWhy(r.reason, r.code) }); }));
   const hk = issues.some((x) => x.k === 'bad') ? 'bad' : issues.length ? 'warn' : 'ok';
-  const band = `<div class="card hero c-${newDay ? 'run' : hk}"><div class="hero-top"><div class="state"><span class="dot"></span>${sc.head || esc(LABEL[hk])}</div><span class="when">${esc((L && L.at) || '')} 갱신</span></div>
-    ${px}${S ? dayFlow(S) : ''}<div class="hero-foot">${foot}<span class="dim">${esc(me.uid || '')}</span></div></div>`;
+  // v2.01p (운용자 01-01 23:36): 제목 한 줄(줄바꿈 없음) · 갱신 시각·사용자 ID는 제목 아래 작은 줄
+  const band = `<div class="card hero c-${newDay ? 'run' : hk}"><div class="hero-top u1"><div class="state"><span class="dot"></span><span class="st-t">${sc.head || esc(LABEL[hk])}</span></div></div>
+    <div class="hero-sub">${esc((L && L.at) || '')} 갱신${me.uid ? ` · ${esc(me.uid)}` : ''}</div>
+    ${px}${S ? dayFlow(S) : ''}<div class="hero-foot">${foot}</div></div>`;
   const todo = [];
   if (L) { L.runway.filter((r) => r.st === '이체 권장' || r.st === '부족').forEach((r) => todo.push({ k: r.st === '부족' ? 'bad' : 'warn', tag: '이체', t: `${r.id ? NAME(r.id) : r.owner} 예수금 ${r.n}회분 — 23:50 전에 이체 ${r.st === '부족' ? '필요' : '권장'}`, d: '' }));
     L.cash.filter((c) => c.short > 0).forEach((c) => todo.push({ k: 'bad', tag: '부족', t: `${c.id ? NAME(c.id) : c.owner} 오늘 예상 매수에 ${USDC(c.short)} 부족 — 23:50 전 이체`, d: `주문가능 ${USDC(c.able)}` })); }

@@ -903,3 +903,4 @@ button.wide{width:100%;margin-top:12px}
 .card.news.ok{border-left-color:#22c55e}
 
 .flow.f4{grid-template-columns:repeat(4,1fr)}.flow.f4::before,.flow.f4 .fline{left:12.5%;right:12.5%}
+.hero-top.u1 .state{min-width:0;white-space:nowrap;font-size:clamp(16px,4.7vw,22px)}.hero-top.u1 .st-t{overflow:hidden;text-overflow:ellipsis}.hero-sub{font-size:12px;color:var(--dim);margin:4px 0 0 30px}
