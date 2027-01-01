@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01y';
+const APP_VER = 'v2.01z';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1992,6 +1992,10 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
       : !R.status[id] || stt === '앱키 없음' ? '<div class="tiny dim">지금 모의 · ③에서 앱키를 등록하면 조회 전용이 돼요 (실전은 그다음)</div>'
       : heldN > 0 ? `<div class="tiny t-warn">보유 ${esc(held)} · 실전 전환은 새로 시작과 함께라 0주일 때만 할 수 있어요</div>`
       : `<div class="tiny dim">지금 조회 전용 · 실전으로 올리면 <b>장부를 새로 시작</b>해요 (모의 기록은 남고, 장부는 실전 첫 매매일부터)</div>
+    <div class="lvprep"><b>실전 전 준비 (메리츠 · SOXL은 레버리지 ETF)</b>
+      <label class="chk"><input type="checkbox" id="acPrep1"> 레버리지 ETP 사전교육 이수</label>
+      <label class="chk"><input type="checkbox" id="acPrep2"> 기본예탁금 요건 충족</label>
+      <span class="tiny dim">둘 다 완료해야 실전 주문이 거절되지 않아요 · 교육·금액 기준은 메리츠 안내 확인</span></div>
     <div class="two">${acctField('acLvSeed', '실전 시드 (USD)', lvSeed == null ? '' : String(lvSeed), 'inputmode="decimal"')}${acctField('acLvStart', '실전 첫 매매일', first, `type="date" min="${first}"`)}</div>
     <div class="tiny dim">시드 기본값 = ${lvCash != null ? '메리츠 추정예수금' : '지금 시드'} · 다음 사전점검부터 실제 주문</div>
     <label>확인 칸에 '실전' 입력<input id="acLive" autocomplete="off" placeholder="실전"></label><div class="row"><button type="button" data-ac="live">새로 시작 + 실전으로 올리기</button></div>`}
@@ -2121,6 +2125,7 @@ async function acctAct(what, d) {
     const minS = ($('acLvStart') || {}).min || '';
     if (!/^\d{1,8}(\.\d{1,2})?$/.test(sd) || +sd <= 0) return acctMsg('실전 시드는 숫자로');
     if (!isTD(start) || (minS && start < minS)) return acctMsg('실전 첫 매매일은 ' + (minS || '오늘') + ' 이후 미국 거래일로');
+    if (!(($('acPrep1') || {}).checked && ($('acPrep2') || {}).checked)) return acctMsg('실전 전 준비 두 가지(사전교육 이수 · 기본예탁금 충족)를 확인하세요');
     if ((($('acLive') || {}).value || '').trim() !== '실전') return acctMsg(ACCT_ERR.CONFIRM);
     if (!confirm(d.dataset.id + '를 실전으로 올립니다.\n장부를 새로 시작: 첫 매매일 ' + start + ' · 시드 $' + Number(sd).toLocaleString('en-US') + '\n다음 사전점검부터 실제 주문이 나가요. 계속할까요?')) return;
     const me = ROLE === 'user' ? muMe() : null;   // v2 (RC344): 사용자 실전 = '투자 결과는 본인 책임' 동의 (기록됨)
