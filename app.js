@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01t';
+const APP_VER = 'v2.01u';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2638,17 +2638,21 @@ function liveNews() {
   const R = parseAcctRes(data.tabs['계좌결과']); if (!R) return '';
   const o = parseOrders(data.tabs['주문']) || { orders: [] };
   const m = /NY (\d{4}-\d{2}-\d{2})/.exec(String(o.title || '')), sday = m ? m[1] : '';
-  const sClose = sday ? Date.parse(sday + 'T21:00:00Z') : NaN;   // 그 거래일 장마감(NY 16:00) 무렵
+  // v2.01u (운용자 01-02 00:40): 전환 뒤 첫 거래일만 '첫 실전', 아직 거래일이 안 지났을 때만 '전환 완료' — 그 뒤엔 안 보임
+  const closeMs = (iso) => Date.parse(iso + 'T16:00:00Z') - nyOffMin(iso) * 60000;
+  const firstSess = (t) => { let d = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(t));
+    if (!isTD(d) || closeMs(d) <= t) d = nextTD(d); return d; };
   const now = Date.now(), seen = new Set(), out = [];
   R.res.filter((x) => x.code === 'RC297_LIVE_SET').forEach((x) => {
     const id = String(x.id || '').trim(); if (!id || seen.has(id)) return; seen.add(id);
-    const t = Date.parse(String(x.ref || '').split('#')[0]); if (!Number.isFinite(t) || now - t > 5 * 864e5) return;
-    const v1 = o.orders.filter((y) => String(y.acct).trim() === id && /^V1/.test(String(y.kind || '')));
-    if (v1.length && Number.isFinite(sClose) && t < sClose && sClose - t < 7 * 864e5) {
+    const t = Date.parse(String(x.ref || '').split('#')[0]); if (!Number.isFinite(t) || now - t > 7 * 864e5) return;
+    const fs = firstSess(t);
+    if (now < closeMs(fs)) {
+      out.push(`<div class="card news run"><b>✅ ${esc(NAME(id))} 실전 전환 완료</b> <span class="dim small">${esc(x.when || '')} · 다음 거래일 사전점검부터 실제 주문이 나가요</span></div>`);
+    } else if (sday && fs === sday) {
+      const v1 = o.orders.filter((y) => String(y.acct).trim() === id && /^V1/.test(String(y.kind || '')));
       const f = v1.filter((y) => num(String(y.fqty || '').replace(/[^0-9.]/g, '')) > 0).length;
       out.push(`<div class="card news ok"><b>🆕 ${esc(NAME(id))} 첫 실전</b> <span class="dim small">${esc(sday.slice(5))} 거래일 · 주문 ${v1.length}건 전송 · 체결 ${f}건</span></div>`);
-    } else if (!v1.length) {
-      out.push(`<div class="card news run"><b>✅ ${esc(NAME(id))} 실전 전환 완료</b> <span class="dim small">${esc(x.when || '')} · 다음 거래일 사전점검부터 실제 주문이 나가요</span></div>`);
     }
   });
   return out.join('');
