@@ -901,3 +901,5 @@ button.wide{width:100%;margin-top:12px}
 
 .card.news{padding:11px 14px;border-left:3px solid #3b82f6;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .card.news.ok{border-left-color:#22c55e}
+
+.flow.f4{grid-template-columns:repeat(4,1fr)}.flow.f4::before,.flow.f4 .fline{left:12.5%;right:12.5%}

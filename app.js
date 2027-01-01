@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01n';
+const APP_VER = 'v2.01o';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -426,7 +426,8 @@ function flowInner(S) {   // v12.24b: 지금 시각까지 선이 차오름 · �
   const pre = kstHM(S.pre);
   const n0 = c + (16 - (EARLY_CLOSE[S.day] || 16)) * 60;   // v12.24n: 조기 마감일도 프리장(NY 04:00)·정규장(09:30)은 평소 시각 — 평소 마감 시각에서 계산
   // v12.30j (서버 RC333): 장마감 뒤 = 공식 종가 확정(보통 T+17분, 늦어도 T+30분) → 후처리·D:G·사후 대조·보정 → 하루 마감(약 T+20분)
-  const steps = [['프리장', n0 - 720], ['정규장', n0 - 390], ['사전점검', pre != null ? pre : c - 2], ['LOC 주문', c - 1], ['장마감', c], ['공식 종가', c + 17, '~'], ['하루 마감', c + 20, '~']];
+  let steps = [['프리장', n0 - 720], ['정규장', n0 - 390], ['사전점검', pre != null ? pre : c - 2], ['LOC 주문', c - 1], ['장마감', c], ['공식 종가', c + 17, '~'], ['하루 마감', c + 20, '~']];
+  if (ROLE === 'user') steps = steps.slice(1, 5);   // v2.01o (운용자 01-01 23:31): 사용자 = 정규장 → 장마감
   const ph = S.phase;
   let t = null;   // 지금 = 장마감 기준 분 (−720 … +255)
   if (['프리장', '정규장', '애프터장'].includes(ph)) {
@@ -446,7 +447,7 @@ function flowInner(S) {   // v12.24b: 지금 시각까지 선이 차오름 · �
 function dayFlow(S) {   // 프리장 → 정규장 → 사전점검 → LOC 주문 → 장마감 → 하루 마감 (시각은 장마감 시각에서 계산 = 서머타임 자동)
   const inner = flowInner(S); if (!inner) return '';
   FLOW_S = S;
-  return `<div class="flow" id="dayflow">${inner}</div>`;
+  return `<div class="flow${ROLE === 'user' ? ' f4' : ''}" id="dayflow">${inner}</div>`;
 }
 setInterval(() => { const el = document.getElementById('dayflow'); if (el && FLOW_S) el.innerHTML = flowInner(FLOW_S); }, 30000);
 // v12.26c (preview): 원본을 쓰지 않는 설치 — 서버가 '요약'에 ['원본 사용', '안 함']을 쓰면 원본 관련 표시를 모두 숨김
