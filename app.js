@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01u';
+const APP_VER = 'v2.01v';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -993,10 +993,21 @@ function ownerTop(ow) {
 }
 function viewAccounts() {
   const s = parseSummary(data.tabs['요약']);
-  const a = parseAcct(data.tabs['계좌현황']);
+  let a = parseAcct(data.tabs['계좌현황']);
   const o = parseOrders(data.tabs['주문']) || { orders: [], runway: [] };
   const mine = (code, list) => list.filter((x) => String(x.acct || '').slice(0, 6) === code.slice(0, 6));
-  if (!a) {   // v2.01f (관리자 2027-01-01 21:07): 'RC187' 같은 개발 번호 대신 쉬운 말
+  { // v2.01v (운용자 01-02 00:45): 새로 등록한 계좌는 '계좌현황'(장 마감 뒤 게시)에 아직 없어도 '설정' 줄로 바로 카드를 보여 줌 — 숫자는 장 마감 뒤 채움
+    const st1 = parseSet(data.tabs['설정']);
+    if (st1 && st1.acct && st1.acct.length) {
+      if (!a) a = { day: '', closeLab: '공식 종가', close: '', accts: [] };
+      const have = new Set(a.accts.map((x) => String(x.code).slice(0, 6)));
+      const RS1 = (parseAcctRes(data.tabs['계좌결과']) || {}).status || {};
+      st1.acct.forEach((r) => { const c = String(r.code || '').trim(); if (!c || have.has(c.slice(0, 6))) return;
+        const sd = String(r.start || '').trim();
+        a.accts.push({ code: c, real: RS1[c] === '실전', qty: '0주', avg: '', pct: '', usd: '', split: '', of: '', pseed: '', since: /^\d{4}-\d{2}-\d{2}$/.test(sd) ? '새로 시작 ' + sd.slice(5) : '', passet: '', fresh: true }); });
+    }
+  }
+  if (!a || !a.accts.length) {   // v2.01f (관리자 2027-01-01 21:07): 'RC187' 같은 개발 번호 대신 쉬운 말
     const st0 = parseSet(data.tabs['설정']), has = st0 && st0.acct && st0.acct.length;
     return has ? '<div class="card empty">계좌 현황은 다음 거래일 장 마감 뒤부터 보여요<br><span class="dim">한국 아침 6시쯤 · 새로 등록하거나 새로 시작한 계좌도 그때부터</span></div>'
       : '<div class="card empty">아직 계좌가 없어요<br><span class="dim">설정 › 계좌설정에서 명의자와 계좌를 등록하세요</span></div>';
