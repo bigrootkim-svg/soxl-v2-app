@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01m';
+const APP_VER = 'v2.01n';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1904,7 +1904,7 @@ function acctOpenNew() {
   const S = parseSummary(data.tabs['요약']);
   const first = nsMinFirst(S);
   const d = acctDlg();
-  d.innerHTML = `<form method="dialog" id="acForm"><h2>계좌 등록</h2><p class="muted tiny">계좌 ID는 자동(<b>${esc(acctNextId())}</b>, 등록 뒤 고정) · 운용은 켜짐으로 등록(바꾸기는 계좌목록에서)</p>
+  d.innerHTML = `<form method="dialog" id="acForm"><h2>계좌 등록</h2><p class="muted tiny">계좌 ID는 등록할 때 자동으로 정해져요(한 번 쓴 번호는 다시 안 씀, 등록 뒤 고정) · 운용은 켜짐으로 등록(바꾸기는 계좌목록에서)</p>
     <div class="acgrid"><div>
     ${acctField('acName', '이름 <span class="dim">(언제든 바꿀 수 있음)</span>', '', 'maxlength="24"')}
     </div><div>
