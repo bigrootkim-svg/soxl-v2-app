@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01r';
+const APP_VER = 'v2.01s';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2681,32 +2681,48 @@ function viewUserHome() {
 // ── 사용자 설정 = [계좌설정 | 백테스트] ──
 // v2.01r (운용자 01-01 23:50): 사용자 '전략' 탭 — 쓸 수 있는 전략(비기너 IBS3, 프로 IBS3·TAIL)의 주요 개요
 const GUIDE = {
-  IBS3: { t: 'IBS3', sub: '눌린 날 종가에 나눠 사고, 평단 위에서 한 번에 팔기', tag: '비기너·프로',
-    rows: [['무엇을', 'SOXL(미국 반도체 3배 ETF) 하나만'],
-      ['언제 사나', '그날 종가가 하루 범위의 아래쪽(IBS 낮음)이거나 크게 밀린 날 — 장마감 직전 LOC(종가 지정가)로'],
-      ['얼마나', '시드를 분할수(기본 9회)로 나눠 사요 · 1회차 2배, 2회차 1.5배, 그 뒤 1배씩'],
-      ['언제 파나', '종가가 평단 이상이면 보유 전부를 LOC로 · 강세일 땐 평단 +3%에서'],
-      ['정리', '분할을 다 쓴(올인) 뒤 25거래일이 지나면 그날 종가로 모두 정리 — 손실이 날 수 있어요']],
-    note: '자주 사고 며칠 안에 파는 편이에요.' },
-  TAIL: { t: 'TAIL', sub: '장중 크게 밀린 날 아래꼬리 가격에 크게 사고, 짧게 익절', tag: '프로',
-    rows: [['무엇을', 'SOXL 하나만 (IBS3와 같은 종목)'],
-      ['언제 사나', '장중 크게 빠졌다가 저가 근처에 걸리는 날 — 저가 가까운 가격의 LOC로'],
-      ['얼마나', '분할수 기본 8회 · 1회차를 3배로 크게, 그 뒤 1배씩'],
-      ['언제 파나', '평단 +2%에서 보유 전부를 LOC로 · 강세(양봉 정배열·긴 아랫꼬리)일 땐 +6%'],
-      ['정리', '올인 뒤 10거래일이 지나면 그날 종가로 모두 정리 — 손실이 날 수 있어요']],
-    note: '첫 매수가 크고 보유가 짧아요. 움직임이 더 커요.' } };
+  IBS3: { t: 'IBS3', sub: '눌린 날 종가 분할 매수 · 평단 위 전량 매도', tag: '비기너·프로',
+    rows: [['종목', 'SOXL(미국 반도체 3배 ETF)'],
+      ['매수 시점', '종가가 하루 범위 아래쪽(IBS 낮음)이거나 크게 밀린 날 · 장마감 직전 LOC(종가 지정가)'],
+      ['매수 금액', '@MULT'],
+      ['매도', '@SELL'],
+      ['정리', '@CUT']],
+    note: '잦은 매수 · 짧은 보유', strong: '강세일' },
+  TAIL: { t: 'TAIL', sub: '장중 급락일 아래꼬리 가격 매수 · 짧은 익절', tag: '프로',
+    rows: [['종목', 'SOXL(미국 반도체 3배 ETF)'],
+      ['매수 시점', '장중 급락 후 저가 근처에 머문 날 · 저가에 가까운 가격의 LOC'],
+      ['매수 금액', '@MULT'],
+      ['매도', '@SELL'],
+      ['정리', '@CUT']],
+    note: '큰 첫 매수 · 짧은 보유 · 큰 변동', strong: '강세(양봉 정배열·긴 아랫꼬리)일' } };
+// v2.01s (운용자 01-02 00:11): 숫자는 고정값이 아니라 '설정' 탭의 그 전략 값(② 조건·③ 배수)에서
+const GUIDE_DEF = { IBS3: { AE3: '0%', AE4: '3%', AF3: '25', m: ['2', '1.5', '1'] }, TAIL: { AE3: '2%', AE4: '6%', AF3: '10', m: ['3', '1'] } };
+function guideVals(k) {
+  const st = parseSet(data.tabs && data.tabs['설정']), f = k === 'IBS3' ? 'ib' : 'ta', d = GUIDE_DEF[k];
+  const cv = (c) => { const it = st && st.items.find((x) => String(x.cell) === c); const v = it ? String(it[f] == null ? '' : it[f]).trim() : ''; return v || d[c]; };
+  let m = st ? st.mult.map((x) => String(x[f] == null ? '' : x[f]).trim()).filter((v) => v !== '') : [];
+  if (!m.length) m = d.m.slice();
+  m = m.map((v) => { const n = Number(v); return isFinite(n) ? String(n) : v; });
+  let last = m.length - 1; while (last > 0 && m[last - 1] === m[m.length - 1]) last--;
+  const head = m.slice(0, last).map((v, i) => `${i + 1}회차 ${v}배`);
+  const mult = '시드를 분할수로 나눠 매수\n' + (head.length ? head.join(', ') + `, 이후 ${m[m.length - 1]}배` : `매회 ${m[0]}배`);
+  const p = (v) => String(v).replace(/%$/, ''), tp = p(cv('AE3')), sp = p(cv('AE4'));
+  const base = Number(tp) === 0 ? '종가 ≥ 평단이면 전량 LOC 매도' : `평단 +${tp}%에 전량 LOC 매도`;
+  const sell = base + ` · ${GUIDE[k].strong} 평단 +${sp}%`;
+  const cut = `올인 후 ${p(cv('AF3'))}거래일 경과 시 그날 종가로 전량 정리 · 손실 가능`;
+  return { '@MULT': mult, '@SELL': sell, '@CUT': cut };
+}
 function viewGuide() {
-  const ks = btKinds(), me = muMe();
-  const card = (k) => { const g = GUIDE[k]; return `<div class="card gd"><div class="gd-h"><b>${esc(g.t)}</b><span class="chip">${esc(g.tag)}</span></div>
-    <div class="gd-sub">${esc(g.sub)}</div>${g.rows.map((r) => `<div class="gd-r"><span>${esc(r[0])}</span><div>${esc(r[1])}</div></div>`).join('')}
+  const ks = btKinds();
+  const card = (k) => { const g = GUIDE[k], V = guideVals(k); return `<div class="card gd"><div class="gd-h"><b>${esc(g.t)}</b></div>
+    <div class="gd-sub">${esc(g.sub)}</div>${g.rows.map((r) => `<div class="gd-r"><span>${esc(r[0])}</span><div>${esc(V[r[1]] || r[1]).replace(/\n/g, '<br>')}</div></div>`).join('')}
     <div class="gd-note">${esc(g.note)}</div></div>`; };
-  const common = `<div class="card gd"><div class="gd-h"><b>매일 이렇게 움직여요</b></div>
-    <div class="gd-r"><span>장마감 전</span><div>마감 약 70초 전 시세로 서버가 계산해 LOC 주문을 보내요 (한국 새벽 5:59 · 서머타임 4:59)</div></div>
-    <div class="gd-r"><span>장마감 뒤</span><div>공식 종가가 나오면 다시 확인하고, 달라진 만큼은 애프터장·데이장에서 맞춰요</div></div>
-    <div class="gd-r"><span>내가 할 일</span><div>계좌 예수금이 모자라면 알려 드려요 — 표시된 시각 전에 입금하면 돼요</div></div></div>`;
-  const risk = `<div class="card gd warnc"><b>꼭 알아 두세요</b><div class="gd-note">SOXL은 하루에 ±10% 넘게도 움직이는 3배 레버리지 상품이에요. 과거 백테스트가 앞으로의 수익을 보장하지 않고, 투자 결과는 본인 책임이에요.
-    백테스트는 설정 › 백테스트에서 볼 수 있어요.</div></div>`;
-  return `<div class="gd-top"><b>${ks.length > 1 ? '내가 쓸 수 있는 전략 ' + ks.length + '가지' : '내 전략'}</b><span class="dim small">${esc(me.grade || '')}</span></div>`
+  const common = `<div class="card gd"><div class="gd-h"><b>하루 흐름</b></div>
+    <div class="gd-r"><span>장마감 전</span><div>마감 약 70초 전 시세로 계산 · LOC 주문 전송 (한국 5:59 · 서머타임 4:59)</div></div>
+    <div class="gd-r"><span>장마감 뒤</span><div>공식 종가 확인 · 차이는 애프터장·데이장에서 보정</div></div>
+    <div class="gd-r"><span>입금</span><div>예수금 부족 시 알림 · 표시된 시각 전 입금</div></div></div>`;
+  const risk = `<div class="card gd warnc"><b>유의 사항</b><div class="gd-note">SOXL = 하루 ±10% 넘는 변동도 있는 3배 레버리지 상품 · 과거 백테스트 ≠ 미래 수익 · 투자 결과는 본인 책임<br>백테스트: 설정 › 백테스트</div></div>`;
+  return `<div class="gd-top"><b>${ks.length > 1 ? '전략 ' + ks.length + '가지' : '전략'}</b></div>`
     + `<div class="${ks.length > 1 ? 'gdg' : ''}">${ks.map(card).join('')}</div>` + common + risk;
 }
 function viewUserStrat() {
