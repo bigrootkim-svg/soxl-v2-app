@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01h';
+const APP_VER = 'v2.01i';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2672,17 +2672,29 @@ function muStat() {   // 사용자별 계좌·실전·시드·잔액
   const om = muOwnerMap(), res = (parseAcctRes(muRows('계좌결과')) || { status: {} }).status, L = parseLive(muRows('현재'));
   const by = {};
   muAcctRows(FULL.tabs).forEach((r) => { const id = String(r[0]).trim().toUpperCase(), u = om[muAcctOwner(r)] || 'ADMIN';
-    const b = by[u] = by[u] || { n: 0, live: 0, seed: 0, bal: 0 }; b.n += 1;
+    const b = by[u] = by[u] || { n: 0, live: 0, seed: 0, bal: 0, list: [] }; b.n += 1;
     if (res[id] === '실전') { b.live += 1; b.seed += num(String(r[4]).replace(/[,$]/g, '')) || 0; }
-    const lv = L && L.accts.find((a) => ROWIS(a, id)); if (lv && lv.tot) b.bal += lv.tot; });
+    const lv = L && L.accts.find((a) => ROWIS(a, id)); if (lv && lv.tot) b.bal += lv.tot;
+    b.list.push({ id, name: String(r[7] || '').trim() || id, owner: muAcctOwner(r), kind: String(r[1] || '').trim().toUpperCase(), run: String(r[2] || '').trim(),
+      seed: num(String(r[4]).replace(/[,$]/g, '')) || 0, st: res[id] || '모의', lv }); });
   return by;
+}
+let msumOpen = {};   // v2.01i (관리자 2027-01-01 21:48): 한눈에 · 사용자별 줄을 누르면 그 사용자 계좌 세부
+function msumDetail(b) {
+  if (!b.list.length) return '<div class="ms-d"><div class="dim small">계좌 없음</div></div>';
+  const stc = (x) => x === '실전' ? 'ok' : /조회/.test(x) ? 'warn' : 'skip';
+  return `<div class="ms-d">${b.list.map((a) => { const lv = a.lv, sp = splitOfAcct(a.id, a.kind);
+    return `<div class="ms-a${a.run === '꺼짐' ? ' sim' : ''}"><div class="ms-h"><span><b>${esc(a.name)}</b> <span class="dim tiny">${esc(a.id)} · 명의자 ${esc(a.owner)}</span></span><span class="chips">${chip(stc(a.st), a.st === '조회 전용' ? '조회' : a.st)}${a.run === '꺼짐' ? chip('skip', '운용 꺼짐') : ''}</span></div>
+      <div class="ms-g"><span>전략<b>${esc(a.kind)}${sp ? ' · ' + esc(sp) + '회' : ''}</b></span><span>시드<b>${esc(USD0(a.seed))}</b></span>
+      <span>잔액<b>${lv && lv.tot ? esc(USD0(lv.tot)) : '-'}</b></span><span>이체가능<b>${lv && lv.frcr != null && lv.tot ? esc(USD0(lv.frcr)) : '-'}</b></span>
+      <span>SOXL<b>${lv && lv.qty ? esc(N0(lv.qty)) + '주' + (lv.avg ? ' @' + esc(P(lv.avg)) : '') : lv ? '0주' : '-'}</b></span></div></div>`; }).join('')}</div>`;
 }
 function viewMSum() {
   const us = muUsers(), st = muStat(), all = Object.values(st).reduce((a, b) => ({ n: a.n + b.n, live: a.live + b.live, bal: a.bal + b.bal }), { n: 0, live: 0, bal: 0 });
-  const row = (uid, name, grade, state) => { const b = st[uid] || { n: 0, live: 0, seed: 0, bal: 0 };
-    return `<div class="r"><span><b>${esc(name)}</b> <span class="dim tiny">${esc(uid === 'ADMIN' ? '관리자' : uid + ' · ' + grade)}${state === '중지' ? ' · <span class="t-bad">중지</span>' : ''}</span></span><span class="num">계좌 ${b.n} · 실전 ${b.live} · ${USD0(b.bal)}</span></div>`; };
+  const row = (uid, name, grade, state) => { const b = st[uid] || { n: 0, live: 0, seed: 0, bal: 0, list: [] }, op = !!msumOpen[uid];
+    return `<div class="r ms-r" data-act="ms-open" data-u="${esc(uid)}"><span><b>${esc(name)}</b> <span class="dim tiny">${esc(uid === 'ADMIN' ? '관리자' : uid + ' · ' + grade)}${state === '중지' ? ' · <span class="t-bad">중지</span>' : ''}</span></span><span class="num">계좌 ${b.n} · 실전 ${b.live} · ${USD0(b.bal)} <span class="caret${op ? ' up' : ''}">▾</span></span></div>${op ? msumDetail(b) : ''}`; };
   return `<div class="card hero c-ok"><div class="state"><span class="dot"></span>사용자 ${us.length}명 · 계좌 ${all.n}개</div><div class="when">실전 ${all.live}개 · 잔액 합계 ${esc(USD0(all.bal))} (앱을 열 때 조회)</div></div>
-    <div class="sec">사용자별</div><div class="card rows">${row('ADMIN', '관리자 (나)', '', '')}${us.map((u) => row(u.uid, u.name, u.grade, u.state)).join('')}</div>
+    <div class="sec">사용자별 <span class="dim">누르면 계좌 세부</span></div><div class="card rows">${row('ADMIN', '관리자 (나)', '', '')}${us.map((u) => row(u.uid, u.name, u.grade, u.state)).join('')}</div>
     <div class="card edtip">단계·파이썬 대조는 <b>운용</b>, 전략 조건·백테스트는 <b>설정</b>, 모든 계좌는 <b>계좌 전체</b>에서 봐요</div>`;
 }
 let muLinkShow = null;   // { uid, link }
@@ -2720,6 +2732,7 @@ document.addEventListener('click', async (ev) => {
   const a = b.dataset.act;
   if (a === 'ow-new') return muOwnerNew(b.dataset.u || '');
   if (a === 'ow-edit') return muOwnerRename(b.dataset.o, b.dataset.n);
+  if (a === 'ms-open') { msumOpen[b.dataset.u] = !msumOpen[b.dataset.u]; return render(); }
   if (a === 'ow-del') return muOwnerDelete(b.dataset.o, b.dataset.n, b.dataset.c);
   if (ROLE !== 'admin') return;
   if (a === 'mu-new') { const uid = (prompt('사용자 ID (영문 대문자로 시작 2~12자, 고정)\n예: YOON') || '').trim().toUpperCase(); if (!uid) return;

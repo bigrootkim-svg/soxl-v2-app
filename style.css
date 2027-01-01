@@ -876,3 +876,14 @@ button.wide{width:100%;margin-top:12px}
 .owx{border:0;background:none;color:var(--bad);font-size:12px;padding:2px 6px;cursor:pointer;line-height:1}
 .owx.off{color:var(--dim);opacity:.5}
 .mini.off{opacity:.55}
+
+.ms-r{cursor:pointer}
+.ms-r .caret{display:inline-block;margin-left:4px;color:var(--dim);transition:transform .15s}.ms-r .caret.up{transform:rotate(180deg)}
+.ms-d{display:grid;grid-template-columns:1fr;gap:8px;padding:4px 0 10px}
+@media(min-width:680px){.ms-d{grid-template-columns:1fr 1fr}}
+.ms-a{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.ms-a.sim{opacity:.6}
+.ms-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ms-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;margin-top:8px;font-size:12px;color:var(--muted)}
+.ms-g span{display:flex;flex-direction:column;min-width:0}
+.ms-g b{color:var(--fg);font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
