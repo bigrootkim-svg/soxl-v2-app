@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01s';
+const APP_VER = 'v2.01t';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2687,7 +2687,7 @@ const GUIDE = {
       ['매수 금액', '@MULT'],
       ['매도', '@SELL'],
       ['정리', '@CUT']],
-    note: '잦은 매수 · 짧은 보유', strong: '강세일' },
+    note: '잦은 매수 · 짧은 보유', strong: '강세(양봉 정배열)일' },
   TAIL: { t: 'TAIL', sub: '장중 급락일 아래꼬리 가격 매수 · 짧은 익절', tag: '프로',
     rows: [['종목', 'SOXL(미국 반도체 3배 ETF)'],
       ['매수 시점', '장중 급락 후 저가 근처에 머문 날 · 저가에 가까운 가격의 LOC'],
@@ -2707,7 +2707,7 @@ function guideVals(k) {
   const head = m.slice(0, last).map((v, i) => `${i + 1}회차 ${v}배`);
   const mult = '시드를 분할수로 나눠 매수\n' + (head.length ? head.join(', ') + `, 이후 ${m[m.length - 1]}배` : `매회 ${m[0]}배`);
   const p = (v) => String(v).replace(/%$/, ''), tp = p(cv('AE3')), sp = p(cv('AE4'));
-  const base = Number(tp) === 0 ? '종가 ≥ 평단이면 전량 LOC 매도' : `평단 +${tp}%에 전량 LOC 매도`;
+  const base = `평단 +${tp}%에 전량 LOC 매도`;
   const sell = base + ` · ${GUIDE[k].strong} 평단 +${sp}%`;
   const cut = `올인 후 ${p(cv('AF3'))}거래일 경과 시 그날 종가로 전량 정리 · 손실 가능`;
   return { '@MULT': mult, '@SELL': sell, '@CUT': cut };
