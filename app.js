@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01b';
+const APP_VER = 'v2.01c';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2706,6 +2706,7 @@ document.addEventListener('click', async (ev) => {
     return muAdmin({ op: 'user_set', uid: b.dataset.u, field: 'state', value: b.dataset.s }); }
   if (a === 'mu-grade') { const g = (prompt('등급: 비기너 또는 프로\n(바꾸면 이 사용자의 한도 칸은 새 등급 기본값으로)', b.dataset.g === '프로' ? '비기너' : '프로') || '').trim(); if (!g) return;
     return muAdmin({ op: 'user_set', uid: b.dataset.u, field: 'grade', value: g }); }
+  if ((a === 'mu-set' || a === 'gr-set') && (b.dataset.f === 'kinds' || b.dataset.f === 'splits')) return muPickDlg(a, b.dataset);
   if (a === 'mu-set') { const v = prompt(MU_HINT[b.dataset.f], b.dataset.v); if (v == null) return;
     return muAdmin({ op: 'user_set', uid: b.dataset.u, field: b.dataset.f, value: v.trim() }); }
   if (a === 'gr-set') { const v = prompt(b.dataset.g + ' · ' + MU_HINT[b.dataset.f].replace(/ \(.*빈칸.*\)/, ''), b.dataset.v); if (v == null || !v.trim()) return;
@@ -2716,6 +2717,38 @@ document.addEventListener('click', async (ev) => {
   if (a === 'mu-copy') { try { await navigator.clipboard.writeText(muLinkShow.link); banner('복사했어요'); setTimeout(() => banner(''), 2000); } catch (e) { alert(muLinkShow.link); } return; }
   if (a === 'mu-share') { try { await navigator.share({ title: 'SOXL V1 연결', url: muLinkShow.link }); } catch (e) { /* 취소 */ } }
 });
+
+// v2.01c (관리자 2027-01-01 20:47 "전략과 분할수를 입력하지 말고 선택"): 전략·분할수는 고르는 창
+function muPickParse(f, v) {
+  if (f === 'kinds') return String(v || '').split(',').map((x) => x.trim()).filter((x) => SPLIT_CH[x]);
+  const o = {}; String(v || '').split(';').forEach((p) => { const m = /^(IBS3|TAIL):([\d,]+)$/.exec(p.trim()); if (m) o[m[1]] = m[2].split(',').map(Number); }); return o;
+}
+function muPickDlg(act, ds) {
+  const f = ds.f, user = act === 'mu-set', G = muGrades(), u = user ? muUsers().find((x) => x.uid === ds.u) : null;
+  const base = user ? (ds.v || (G[u && u.grade] || {})[f] || '') : ds.v;
+  const cur = muPickParse(f, base), title = (user ? ds.u : ds.g + ' 등급') + (f === 'kinds' ? ' · 전략' : ' · 분할수');
+  const chips = (k, vals, on) => `<div class="seg2 multi" data-k="${k}">${vals.map((x) => `<span data-v="${x}" class="${on.includes(x) ? 'on' : ''}">${x}${f === 'splits' ? '회' : ''}</span>`).join('')}</div>`;
+  const body = f === 'kinds' ? `<label>쓸 수 있는 전략 <span class="dim">(여러 개 고를 수 있음)</span></label>${chips('K', Object.keys(SPLIT_CH), cur)}`
+    : Object.keys(SPLIT_CH).map((k) => `<label>${k} 분할수 <span class="dim">(여러 개)</span></label>${chips(k, SPLIT_CH[k], cur[k] || [])}`).join('');
+  let d = $('muPick'); if (!d) { d = document.createElement('dialog'); d.id = 'muPick'; document.body.appendChild(d); }
+  d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2><p class="dim small">${user ? '빈칸(기본값) = ' + esc((u && u.grade) || '') + ' 등급 기본값' : '사용자를 만들거나 등급을 바꿀 때 채워 주는 값'}</p>${body}
+    <p class="tiny t-warn" id="mpMsg"></p><div class="row">${user ? '<button type="button" class="ghost" data-mp="def">기본값으로</button>' : ''}<button type="button" class="ghost" data-mp="x">닫기</button><button type="button" class="primary" data-mp="ok">저장</button></div></form>`;
+  d.onclick = async (e) => {
+    const c = e.target.closest('.seg2.multi span'); if (c) { c.classList.toggle('on'); return; }
+    const m = e.target.closest('[data-mp]'); if (!m) return; const w = m.dataset.mp;
+    if (w === 'x') return d.close();
+    let val = '';
+    if (w === 'ok') {
+      const sel = (k) => [...d.querySelectorAll(`.seg2[data-k="${k}"] span.on`)].map((x) => x.dataset.v);
+      if (f === 'kinds') { const L = sel('K'); if (!L.length) { $('mpMsg').textContent = '전략을 하나 이상 고르세요'; return; } val = L.join(','); }
+      else { const parts = Object.keys(SPLIT_CH).map((k) => [k, sel(k)]).filter((p) => p[1].length); if (!parts.length) { $('mpMsg').textContent = '분할수를 하나 이상 고르세요'; return; } val = parts.map((p) => p[0] + ':' + p[1].join(',')).join(';'); }
+    }
+    d.close();
+    if (user) return muAdmin({ op: 'user_set', uid: ds.u, field: f, value: val });
+    return muAdmin({ op: 'grade_set', grade: ds.g, field: f, value: val });
+  };
+  if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+}
 
 // ───────── v2.01b (RC344b): 초대 QR → 가입 신청 → 관리자 승인 (비밀번호 없음) ─────────
 let muJoin = null, muInviteShow = null, muPendTimer = null;
