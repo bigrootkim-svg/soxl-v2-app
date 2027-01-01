@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01w';
+const APP_VER = 'v2.01x';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2577,7 +2577,7 @@ $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('but
 // ───────── v2.01 (RC344) 멀티유저: 관리자 [내 계좌 | 관리] · 사용자 = 자기 계좌만 ─────────
 // 사용자 키로 받은 자료는 Apps Script가 이미 걸러서 보냄(다른 사람 줄 없음). 관리자 '내 계좌'는 앱에서 관리자 명의자 계좌만 남겨 보여 줌.
 function muTabs() {
-  if (ROLE === 'user') return [['guide', '📘', '전략'], ['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];   // v2.01r (운용자 01-01 23:50): 오늘 앞에 전략 개요
+  if (ROLE === 'user') return [['guide', '📘', '안내'], ['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];   // v2.01r (운용자 01-01 23:50): 오늘 앞에 전략 개요
   if (MODE === 'manage') return [['m_sum', '◎', '한눈에'], ['m_users', '👥', '사용자'], ['m_all', '▤', '계좌 전체'], ['m_ops', '⏱', '운용'], ['m_set', '⚙', '설정']];
   return [['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];
 }
@@ -2736,9 +2736,11 @@ function viewGuide() {
     <div class="gd-r"><span>장마감 전</span><div>마감 약 70초 전 시세로 계산 · LOC 주문 전송 (한국 5:59 · 서머타임 4:59)</div></div>
     <div class="gd-r"><span>장마감 뒤</span><div>공식 종가 확인 · 차이는 애프터장·데이장에서 보정</div></div>
     <div class="gd-r"><span>입금</span><div>예수금 부족 시 알림 · 표시된 시각 전 입금</div></div></div>`;
-  const risk = `<div class="card gd warnc"><b>유의 사항</b><div class="gd-note">SOXL = 하루 ±10% 넘는 변동도 있는 3배 레버리지 상품 · 과거 백테스트 ≠ 미래 수익 · 투자 결과는 본인 책임<br>백테스트: 설정 › 백테스트</div></div>`;
-  return `<div class="gd-top"><b>${ks.length > 1 ? '전략 ' + ks.length + '가지' : '전략'}</b></div>`
-    + `<div class="${ks.length > 1 ? 'gdg' : ''}">${ks.map(card).join('')}</div>` + common + risk;
+  const risk = `<div class="card gd warnc"><b>유의 사항</b><div class="gd-note">SOXL은 하루에 ±10% 넘게도 움직이는 3배 레버리지 상품이에요. 과거 백테스트가 앞으로의 수익을 보장하지 않고, 투자 결과는 본인 책임이에요.<br>백테스트는 설정 › 백테스트에서 볼 수 있어요.</div></div>`;
+  const flow = [['①', '명의자·계좌 등록', '명의자 → 계좌 · 전략·시드·앱키'], ['②', '장마감 전 자동 주문', '파이썬 계산 · LOC 전송'], ['③', '장마감 뒤 확인·보정', '공식 종가 대조'], ['④', '앱에서 결과 확인', '주문·체결·손익']];
+  const struct = `<div class="card gd"><div class="gd-h"><b>운용 구조</b></div><div class="gflow">${flow.map((f, i) => `<div class="gf"><span class="gfn">${f[0]}</span><b>${esc(f[1])}</b><span class="dim tiny">${esc(f[2])}</span></div>${i < flow.length - 1 ? '<span class="gfa">→</span>' : ''}`).join('')}</div></div>`;
+  return struct + ``
+    + `<div class="${ks.length > 1 ? 'gdg' : ''}">${ks.map(card).join('')}</div>` + risk;
 }
 function viewUserStrat() {
   if (stratSub !== 'bt') stratSub = 'acct';
