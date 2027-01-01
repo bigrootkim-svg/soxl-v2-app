@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01e';
+const APP_VER = 'v2.01f';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -184,7 +184,7 @@ function logRows(list) {
 function acctLog(code) {
   const L2 = parseLog(data.tabs['일자별기록']);
   const list = L2 && L2.acct[code];
-  if (!list || !list.length) return `<div class="lg-box"><div class="dim small">아직 기록이 없어요 <span class="tiny">(서버 RC228 뒤 다음 대조부터)</span></div></div>`;
+  if (!list || !list.length) return `<div class="lg-box"><div class="dim small">아직 기록이 없어요 <span class="tiny">(거래일 장 마감 뒤부터 쌓여요)</span></div></div>`;
   const h = L2.head[code] || {};
   const pn = num(h.pnl);
   if (/이전 회차/.test(String(h.st || ''))) {   // v12.19e(RC234): 새로 시작 뒤 첫 매수 전 = 마지막 실제 회차(운용일지)
@@ -227,7 +227,7 @@ function btRows(list, key) {
 }
 function btLog() {
   const L2 = parseLog(data.tabs['일자별기록']);
-  if (!L2) return `<div class="lg-box"><div class="dim small">아직 기록이 없어요 <span class="tiny">(서버 RC228 뒤 다음 게시부터)</span></div></div>`;
+  if (!L2) return `<div class="lg-box"><div class="dim small">아직 기록이 없어요 <span class="tiny">(다음 게시 때부터 나와요)</span></div></div>`;
   if (ROLE === 'user') btLogKind = 'IBS3';   // v2.01d: 사용자 백테스트 = IBS3만
   const all = L2.bt[btLogKind] || [];
   const years = [...new Set(all.map((e) => e.d.slice(0, 4)))].sort().reverse();
@@ -920,7 +920,7 @@ function parseV1Rz(rows) {
 }
 function realizedSection(owner) {
   const R = parseV1Rz(data.tabs['V1실현손익']);
-  if (!R) return `<div class="card empty">실현 손익<br><span class="dim small">서버 RC275 설치 뒤 나옵니다</span></div>`;
+  if (!R) return `<div class="card empty">실현 손익<br><span class="dim small">아직 매도로 확정된 손익이 없어요 · 거래일 장 마감 뒤 게시 때 나와요</span></div>`;
   // v12.25r: 칸 = 이 명의자의 계좌(최대 4개, '설정' 탭 등록 순). 서버 줄의 kind 칸이 계좌 ID면 그 계좌, 전략 이름이면 그 전략의 첫 계좌(옛 형식).
   const STz = parseSet(data.tabs['설정']);
   let cols = STz ? STz.acct.filter((a) => OWN(a.code) === owner).map((a) => String(a.code)).slice(0, 4) : [];
@@ -995,7 +995,11 @@ function viewAccounts() {
   const a = parseAcct(data.tabs['계좌현황']);
   const o = parseOrders(data.tabs['주문']) || { orders: [], runway: [] };
   const mine = (code, list) => list.filter((x) => String(x.acct || '').slice(0, 6) === code.slice(0, 6));
-  if (!a) return '<div class="card empty">계좌 현황이 아직 없습니다<br><span class="dim">서버 RC187 설치 뒤 대시보드 게시 때 나옵니다</span></div>';
+  if (!a) {   // v2.01f (관리자 2027-01-01 21:07): 'RC187' 같은 개발 번호 대신 쉬운 말
+    const st0 = parseSet(data.tabs['설정']), has = st0 && st0.acct && st0.acct.length;
+    return has ? '<div class="card empty">계좌 현황은 다음 거래일 장 마감 뒤부터 보여요<br><span class="dim">한국 아침 6시쯤 · 새로 등록하거나 새로 시작한 계좌도 그때부터</span></div>'
+      : '<div class="card empty">아직 계좌가 없어요<br><span class="dim">설정 › 계좌설정에서 명의자와 계좌를 등록하세요</span></div>';
+  }
   const tt = parseTotal(data.tabs['총현황']);
   { const RS = (parseAcctRes(data.tabs['계좌결과']) || {}).status || {};   // v12.26f: 실전·모의는 '계좌결과' 상태(바로 갱신)가 우선 — 계좌현황은 거래일 게시 때만 바뀜
     a.accts.forEach((x) => { const st = RS[String(x.code)]; if (st === '실전') x.real = true; else if (st === '모의' || st === '조회 전용') { x.real = false; x.ro = st === '조회 전용'; } }); }   // v1.01c (RC338): 조회 전용 = 읽기만, 주문은 모의
@@ -1862,7 +1866,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
   }).join('');
   const recent = R.res.slice(0, 3).map((x) => `<div class="tiny ${/^(RC297_(REGISTERED|NO_KEY|KEY_ADDED|KEY_REPLACED|LIVE_SET|SIM_SET)|RC338_REGISTERED)/.test(x.code) ? 'dim' : 't-warn'}">${esc(x.when)} ${esc(x.id)} · ${esc(ACCT_RES_KO[x.code] || x.note || x.code)}</div>`).join('');
   const waiting = Object.keys(acctReqs).length ? '<div class="tiny dim mt8">요청은 서버가 1~2분 안에 처리해요 (장 시간 앞뒤에는 그 뒤에)</div>' : '';
-  const nopub = R.pub ? '' : '<div class="tiny t-warn mt8">서버 공개키가 아직 없어요 — 서버 RC297 설치 뒤 새 계좌·앱키 등록을 쓸 수 있어요</div>';
+  const nopub = R.pub ? '' : '<div class="tiny t-warn mt8">서버 연결 준비가 아직 안 됐어요 — 잠시 뒤 ↻로 다시 열어 주세요</div>';
   return `<div class="sec">계좌목록 <span class="dim">● 운용 켜짐 · 시작일 · 시작 시드 · 🐍 파이썬 실주문</span></div><div class="card">
     <div class="acc1 hd"><span></span><span><span class="nmh1">이름 · ID</span><span class="nmh2">이름</span></span><span class="aid2">ID</span><span>명의자</span><span></span><span>전략·분할</span><span>시작일</span><span class="r">시작 시드</span></div>${rows}
     <button class="newbtn" data-act="ac-new">＋ 계좌 등록</button>${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
@@ -2016,7 +2020,7 @@ async function acctAct(what, d) {
   if (what === 'new' && (keyIn || secIn || expIn) && !(keyIn && secIn && expIn)) return acctMsg('앱키·시크릿·만료일을 모두 넣거나 모두 비우세요 (모두 = 실전, 비움 = 모의)');
   if ((what === 'new' && (keyIn || secIn)) || what === 'key') {
     if (keyIn.length < 8 || secIn.length < 8) return acctMsg('앱키와 시크릿을 모두 넣으세요');
-    if (!R || !R.pub) return acctMsg('서버 공개키가 아직 없어요 — 서버 RC297 설치 뒤');
+    if (!R || !R.pub) return acctMsg('서버 연결 준비가 아직 안 됐어요 — 잠시 뒤 다시 해 주세요');
     if (!window.crypto || !crypto.subtle) return acctMsg('이 브라우저는 잠금을 못 해요');
     try { cipher = await lockKeys(R.pub, R.kid, keyIn, secIn); } catch (e) { return acctMsg('잠그기 실패 — 다시'); }
   }
@@ -2325,7 +2329,7 @@ document.addEventListener('click', (ev) => {
 });
 function viewBt() {
   const b = parseBt(data.tabs['백테스트']);
-  if (!b) return `<div class="empty">'백테스트' 탭을 아직 받지 못했습니다<br><br><span class="dim">서버 RC196 설치 뒤 다음 대시보드 게시(하루 마감 = 장마감 23분 뒤, 또는 수동)부터 나옵니다</span></div>`;
+  if (!b) return `<div class="empty">백테스트 결과를 아직 받지 못했어요<br><br><span class="dim">다음 대시보드 게시 때(거래일 장 마감 뒤) 나와요</span></div>`;
   // v12.17i: 분할 배수 11회~ '파일 (빈칸)' vs '설정 1' = 둘 다 1배 → 차이 아님 (서버 RC203에서 바로잡음)
   const fake = (c) => /^배수 /.test(c.key) && /^\(?빈칸\)?$/.test(c.a.trim()) && /^1(\.0+)?$/.test(c.b.trim());
   b.changes = b.changes.filter((c) => !fake(c));
