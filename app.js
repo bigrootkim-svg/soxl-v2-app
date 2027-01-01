@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01i';
+const APP_VER = 'v2.01j';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2607,7 +2607,7 @@ function viewUserHome() {
   const issues = []; Object.keys(s.acct).forEach((a) => s.acct[a].forEach((r) => { if (r.kind === 'bad' || r.kind === 'warn') issues.push({ k: r.kind, t: `${NAME(a)} ${stageName({ name: r.stage })}`, d: koWhy(r.reason, r.code) }); }));
   const hk = issues.some((x) => x.k === 'bad') ? 'bad' : issues.length ? 'warn' : 'ok';
   const band = `<div class="card hero c-${newDay ? 'run' : hk}"><div class="hero-top"><div class="state"><span class="dot"></span>${sc.head || esc(LABEL[hk])}</div><span class="when">${esc((L && L.at) || '')} 갱신</span></div>
-    ${px}${S ? dayFlow(S) : ''}<div class="hero-foot">${foot}<span class="dim">${esc(me.name || '')}</span></div></div>`;
+    ${px}${S ? dayFlow(S) : ''}<div class="hero-foot">${foot}<span class="dim">${esc(me.uid || '')}</span></div></div>`;
   const todo = [];
   if (L) { L.runway.filter((r) => r.st === '이체 권장' || r.st === '부족').forEach((r) => todo.push({ k: r.st === '부족' ? 'bad' : 'warn', tag: '이체', t: `${r.id ? NAME(r.id) : r.owner} 예수금 ${r.n}회분 — 23:50 전에 이체 ${r.st === '부족' ? '필요' : '권장'}`, d: '' }));
     L.cash.filter((c) => c.short > 0).forEach((c) => todo.push({ k: 'bad', tag: '부족', t: `${c.id ? NAME(c.id) : c.owner} 오늘 예상 매수에 ${USDC(c.short)} 부족 — 23:50 전 이체`, d: `주문가능 ${USDC(c.able)}` })); }
@@ -2692,9 +2692,9 @@ function msumDetail(b) {
 function viewMSum() {
   const us = muUsers(), st = muStat(), all = Object.values(st).reduce((a, b) => ({ n: a.n + b.n, live: a.live + b.live, bal: a.bal + b.bal }), { n: 0, live: 0, bal: 0 });
   const row = (uid, name, grade, state) => { const b = st[uid] || { n: 0, live: 0, seed: 0, bal: 0, list: [] }, op = !!msumOpen[uid];
-    return `<div class="r ms-r" data-act="ms-open" data-u="${esc(uid)}"><span><b>${esc(name)}</b> <span class="dim tiny">${esc(uid === 'ADMIN' ? '관리자' : uid + ' · ' + grade)}${state === '중지' ? ' · <span class="t-bad">중지</span>' : ''}</span></span><span class="num">계좌 ${b.n} · 실전 ${b.live} · ${USD0(b.bal)} <span class="caret${op ? ' up' : ''}">▾</span></span></div>${op ? msumDetail(b) : ''}`; };
+    return `<div class="r ms-r" data-act="ms-open" data-u="${esc(uid)}"><span><b>${esc(name)}</b> <span class="dim tiny">${esc(uid === 'ADMIN' ? '관리자' : grade)}${state === '중지' ? ' · <span class="t-bad">중지</span>' : ''}</span></span><span class="num">계좌 ${b.n} · 실전 ${b.live} · ${USD0(b.bal)} <span class="caret${op ? ' up' : ''}">▾</span></span></div>${op ? msumDetail(b) : ''}`; };
   return `<div class="card hero c-ok"><div class="state"><span class="dot"></span>사용자 ${us.length}명 · 계좌 ${all.n}개</div><div class="when">실전 ${all.live}개 · 잔액 합계 ${esc(USD0(all.bal))} (앱을 열 때 조회)</div></div>
-    <div class="sec">사용자별 <span class="dim">누르면 계좌 세부</span></div><div class="card rows">${row('ADMIN', '관리자 (나)', '', '')}${us.map((u) => row(u.uid, u.name, u.grade, u.state)).join('')}</div>
+    <div class="sec">사용자별 <span class="dim">누르면 계좌 세부</span></div><div class="card rows">${row('ADMIN', '관리자 (나)', '', '')}${us.map((u) => row(u.uid, u.uid, u.grade, u.state)).join('')}</div>
     <div class="card edtip">단계·파이썬 대조는 <b>운용</b>, 전략 조건·백테스트는 <b>설정</b>, 모든 계좌는 <b>계좌 전체</b>에서 봐요</div>`;
 }
 let muLinkShow = null;   // { uid, link }
@@ -2707,7 +2707,7 @@ function viewMUsers() {
     const lim = Object.keys(F).map((f) => { const v = u[f] !== '' && u[f] != null ? u[f] : g[f]; const ch = u.changed.includes(f);
       return `<span class="lim${ch ? ' ch' : ''}" data-act="mu-set" data-u="${esc(u.uid)}" data-f="${f}" data-v="${esc(u[f] || '')}">${F[f]} <b>${esc(f === 'cap' ? USD0(num(v) || 0) : v || '-')}</b>${ch ? '<i>바꿈</i>' : ''}</span>`; }).join('');
     const link = muLinkShow && muLinkShow.uid === u.uid ? `<div class="linkbox"><div class="tiny dim">연결 링크 (10분 · 1회) — 사용자에게 보내 주세요</div><input readonly value="${esc(muLinkShow.link)}"><div class="row"><button class="mini" data-act="mu-copy">복사</button>${navigator.share ? '<button class="mini" data-act="mu-share">보내기</button>' : ''}</div></div>` : '';
-    return `<div class="card ucard${u.state === '중지' ? ' sim' : ''}"><div class="acct-h"><span><b>${esc(u.name)}</b> <span class="dim tiny">${esc(u.uid)}</span></span><span class="chips">${chip(u.state === '사용' ? 'ok' : 'bad', u.state)}${chip('skip', u.grade)}${u.link === '연결됨' ? '' : chip('warn', '연결 전')}</span></div>
+    return `<div class="card ucard${u.state === '중지' ? ' sim' : ''}"><div class="acct-h"><span><b>${esc(u.uid)}</b></span><span class="chips">${chip(u.state === '사용' ? 'ok' : 'bad', u.state)}${chip('skip', u.grade)}${u.link === '연결됨' ? '' : chip('warn', '연결 전')}</span></div>
       <div class="dim small">계좌 ${b.n} · 실전 ${b.live} (시드 ${USD0(b.seed)}) · 잔액 ${USD0(b.bal)}</div>
       <div class="lims">${lim}</div>
       <div class="dim small mt8">명의자 ${owners(u.uid).map((o) => `<span class="owtag">${esc(o)} <span class="tiny">계좌 ${cnt[o] || 0}</span><button class="owx${cnt[o] ? ' off' : ''}" data-act="ow-del" data-o="${esc(o)}" data-n="${esc(o)}" data-c="${cnt[o] || 0}" aria-label="${esc(o)} 삭제">✕</button></span>`).join(' ') || '없음'} <button class="mini" data-act="ow-new" data-u="${esc(u.uid)}">＋ 명의자</button> <button class="mini" data-act="ow-move" data-u="${esc(u.uid)}">명의자 옮겨 오기</button></div>
@@ -2736,7 +2736,7 @@ document.addEventListener('click', async (ev) => {
   if (a === 'ow-del') return muOwnerDelete(b.dataset.o, b.dataset.n, b.dataset.c);
   if (ROLE !== 'admin') return;
   if (a === 'mu-new') { const uid = (prompt('사용자 ID (영문 대문자로 시작 2~12자, 고정)\n예: YOON') || '').trim().toUpperCase(); if (!uid) return;
-    const name = (prompt('이름') || '').trim(); if (!name) return;
+    const name = uid;   // v2.01j: 사용자 이름 없이 ID만
     const grade = (prompt('등급: 비기너 또는 프로', '비기너') || '').trim();
     return muAdmin({ op: 'user_new', uid, name, grade }, '사용자를 만들었어요 — 연결 링크를 보내 주세요'); }
   if (a === 'mu-pair') return muAdmin({ op: 'user_pair', uid: b.dataset.u });
@@ -2804,15 +2804,14 @@ function muJoinView(msg) {
     <div class="when">관리자가 승인하면 이 휴대폰에서 바로 열려요 · 비밀번호는 없어요</div></div>
     <div class="card joinf"><div class="seg2" id="jMode"><span data-v="new" class="${nw ? 'on' : ''}">처음 가입</span><span data-v="device" class="${nw ? '' : 'on'}">휴대폰 바꿈</span></div>
     <label>사용자 ID <span class="dim">(영문 대문자로 시작 2~12자, 예 YOON)</span><input id="jUid" autocomplete="off" autocapitalize="characters" maxlength="12"></label>
-    ${nw ? '<label>이름<input id="jName" maxlength="20" autocomplete="off"></label>' : '<div class="tiny dim">이미 쓰던 ID를 넣으세요 · 승인되면 예전 휴대폰은 끊겨요</div>'}
+    ${nw ? '<div class="tiny dim">사용자 ID는 한 번 정하면 바꿀 수 없어요 · 화면에도 이 ID로 보여요</div>' : '<div class="tiny dim">이미 쓰던 ID를 넣으세요 · 승인되면 예전 휴대폰은 끊겨요</div>'}
     <p class="tiny t-warn" id="jMsg">${esc(msg || '')}</p><button class="primary wide" data-act="join-go">${nw ? '가입 신청' : '연결 신청'}</button></div>`;
 }
 const JOIN_ERR = { INVITE: '초대 링크가 지났거나 꺼졌어요 — 관리자에게 새 QR을 받으세요', UID: '사용자 ID 형식이 맞지 않아요', UID_TAKEN: '이미 있는 ID예요 — 휴대폰을 바꾼 거면 "휴대폰 바꿈"을 고르세요', NAME: '이름을 넣으세요', NO_USER: '그 ID가 없어요', TOO_MANY_PENDING: '승인 대기가 너무 많아요 — 관리자에게 알려 주세요' };
 async function muJoinGo() {
-  const uid = (($('jUid') || {}).value || '').trim().toUpperCase(), name = (($('jName') || {}).value || '').trim();
-  const show = (m) => { $('main').innerHTML = muJoinView(m); $('jUid').value = uid; if ($('jName')) $('jName').value = name; };
+  const uid = (($('jUid') || {}).value || '').trim().toUpperCase(), name = uid;   // v2.01j (관리자 2027-01-01 21:59): 사용자 이름 없이 ID만 (이름 칸 = ID)
+  const show = (m) => { $('main').innerHTML = muJoinView(m); $('jUid').value = uid; };
   if (!/^[A-Z][A-Z0-9_]{1,11}$/.test(uid) || /\d{4}/.test(uid)) return show(JOIN_ERR.UID);
-  if (muJoin.mode === 'new' && !name) return show(JOIN_ERR.NAME);
   try {
     const r = await fetch(muJoin.url, { method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ op: 'join', i: muJoin.i, uid, name, mode: muJoin.mode }) });
@@ -2841,9 +2840,9 @@ function muInviteCard() {
 function muPendCards(us) {
   const nw = us.filter((u) => u.state === '대기'), dv = us.filter((u) => u.state === '사용' && u.device === '신청');
   if (!nw.length && !dv.length) return '';
-  return `<div class="sec t-warn">승인 대기 ${nw.length + dv.length}건</div>${nw.map((u) => `<div class="card ucard"><div class="acct-h"><span><b>${esc(u.name)}</b> <span class="dim tiny">${esc(u.uid)} · 가입 신청 ${esc(String(u.made).slice(5, 16).replace('T', ' '))}</span></span></div>
+  return `<div class="sec t-warn">승인 대기 ${nw.length + dv.length}건</div>${nw.map((u) => `<div class="card ucard"><div class="acct-h"><span><b>${esc(u.uid)}</b> <span class="dim tiny">가입 신청 ${esc(String(u.made).slice(5, 16).replace('T', ' '))}</span></span></div>
     <div class="row mt8"><button class="mini" data-act="ap-new" data-u="${esc(u.uid)}" data-g="비기너">승인 · 비기너</button><button class="mini" data-act="ap-new" data-u="${esc(u.uid)}" data-g="프로">승인 · 프로</button><button class="mini warnb" data-act="ap-no" data-u="${esc(u.uid)}">거절</button></div></div>`).join('')}
-    ${dv.map((u) => `<div class="card ucard"><div class="acct-h"><span><b>${esc(u.name)}</b> <span class="dim tiny">${esc(u.uid)} · 새 휴대폰 연결 신청</span></span></div>
+    ${dv.map((u) => `<div class="card ucard"><div class="acct-h"><span><b>${esc(u.uid)}</b> <span class="dim tiny">새 휴대폰 연결 신청</span></span></div>
     <div class="tiny dim">승인하면 예전 휴대폰은 끊겨요</div><div class="row mt8"><button class="mini" data-act="ap-dev" data-u="${esc(u.uid)}">기기 승인</button><button class="mini warnb" data-act="ap-no" data-u="${esc(u.uid)}">거절</button></div></div>`).join('')}`;
 }
 document.addEventListener('click', async (ev) => {
