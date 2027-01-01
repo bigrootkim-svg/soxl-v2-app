@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01x';
+const APP_VER = 'v2.01y';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1885,7 +1885,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
     const pend = Object.values(acctReqs).some((q) => q.id === id) ? '<span class="tag ref">처리 중</span>' : '';
     const sd = seed(a);
     return `<div class="acc1${stt === '실전' ? '' : ' sim'}" data-act="ac-edit" data-id="${esc(id)}" title="ID ${esc(id)}"><span class="udot ${on ? 'on' : 'off'}"></span>
-      <span class="nm2"><span class="nm">${esc(name)}</span><span class="aid">${esc(id)}</span></span><span class="aid2">${esc(id)}</span><span class="ow">${esc(OWN(id))}</span><span class="tg">${tag}${pend}</span>
+      <span class="nm2"><span class="nm">${esc(name)}</span><span class="aid">${esc(id)}</span></span><span class="aid2">${esc(id)}</span><span class="ow">${esc(OWNNM(OWN(id)))}</span><span class="tg">${tag}${pend}</span>
       <span class="kd">${esc(a.kind || '?')}<i class="spn">${esc(String(splitOfAcct(id, a.kind) || ''))}</i></span><span class="dt">${esc(String(a.start || '-').slice(5) || '-')}${markOf ? markOf(a) : ''}</span>
       <span class="sd">${sd == null ? '–' : sd ? USD0(sd) : '$0'}</span></div>`;
   }).join('');
@@ -2618,6 +2618,8 @@ function muFilterRows(tabs, ok) {   // Apps Script muFilter_ 와 같은 규칙 (
   return out;
 }
 // 사용자: '내정보' 탭 = [내정보, uid, 이름, 등급] / [한도, 총투자, 계좌수, 전략, 분할수] / [동의문구, 판, 글] / [명의자, id, 이름]…
+// v2.01y (운용자 01-02 01:18): 명의자는 화면에 이름만 (ID는 뒤에서 관리용) — 사용자 화면은 '내정보' 명의자 이름, 없으면 ID
+function OWNNM(oid) { if (ROLE !== 'user') return oid; const o = muMe().owners.find((x) => String(x.id) === String(oid)); return (o && String(o.name || '').trim()) || oid; }
 function muMe() {
   const rows = muRows('내정보'); const o = { uid: '', name: '', grade: '', cap: 0, accts: 0, kinds: ['IBS3', 'TAIL'], splits: null, consentVer: '', consent: '', owners: [] };
   rows.forEach((r) => {
@@ -2754,7 +2756,7 @@ function muOwnerCard() {
   const me = muMe();
   const cnt = muOwnerAcctCount();
   const rows = me.owners.map((x) => { const n = cnt[x.id] || 0;
-    return `<div class="r"><span><b>${esc(x.name)}</b> <span class="dim tiny">${esc(x.id)} · 계좌 ${n}개</span></span><span class="row">
+    return `<div class="r"><span><b>${esc(x.name)}</b> <span class="dim tiny">계좌 ${n}개</span></span><span class="row">
       <button class="mini" data-act="ow-edit" data-o="${esc(x.id)}" data-n="${esc(x.name)}">이름 바꾸기</button>
       <button class="mini ${n ? 'off' : 'warnb'}" data-act="ow-del" data-o="${esc(x.id)}" data-n="${esc(x.name)}" data-c="${n}">삭제</button></span></div>`; }).join('');
   return `<div class="sec">명의자</div><div class="card rows">${rows || '<div class="dim small pad">아직 없어요 — 먼저 명의자를 등록하세요</div>'}
