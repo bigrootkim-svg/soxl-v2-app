@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01q';
+const APP_VER = 'v2.01r';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2475,7 +2475,7 @@ function raw(tab) {
   return `<div class="card scroll"><table class="raw">${rows.map((r) => '<tr>' + r.map((x) => `<td>${esc(/^-?\d+\.\d{3,}$/.test(String(x)) ? P(x) : x)}</td>`).join('') + '</tr>').join('')}</table></div>`;
 }
 
-const VIEWS = { home: () => (ROLE === 'user' ? viewUserHome() : viewHome()), ord: viewAccounts, acct: viewAccounts, py: viewHome, strat: () => (ROLE === 'user' ? viewUserStrat() : viewStrat()), hist: viewHome,
+const VIEWS = { guide: () => viewGuide(), home: () => (ROLE === 'user' ? viewUserHome() : viewHome()), ord: viewAccounts, acct: viewAccounts, py: viewHome, strat: () => (ROLE === 'user' ? viewUserStrat() : viewStrat()), hist: viewHome,
   m_sum: () => viewMSum(), m_users: () => viewMUsers(), m_all: viewAccounts, m_ops: viewHome, m_set: viewStrat };   // v12.23d: 기록 탭 없앰 (옛 기억값 hist → 오늘)   // v12.23a: 파이썬 탭 없앰 (옛 기억값 py → 오늘)
 function showVer() {
   let srv = ''; try { srv = String((parseSummary(data.tabs['요약']) || {}).server || ''); } catch (e) { srv = ''; }
@@ -2491,7 +2491,7 @@ function render() {
   const tabs = muTabs();
   if (!tabs.some((t) => t[0] === view)) view = tabs[0][0];
   $('tabbar').innerHTML = tabs.map((t) => `<button data-v="${t[0]}" class="${t[0] === view ? 'on' : ''}"><span>${t[1]}</span>${t[2]}</button>`).join('');
-  $('tabbar').classList.toggle('five', tabs.length > 3);
+  $('tabbar').classList.toggle('five', tabs.length > 4); $('tabbar').classList.toggle('four', tabs.length === 4);
   try { showVer(); } catch (e) { /* 표시만 */ }
   if (!data || !data.tabs) { $('main').innerHTML = '<div class="empty">아직 받은 데이터가 없습니다<br><br>⚙에서 연결을 설정하세요</div>'; return; }
   const seg = ROLE === 'admin' ? `<div class="modeseg"><button data-mode="mine" class="${MODE === 'mine' ? 'on' : ''}">내 계좌</button><button data-mode="manage" class="${MODE === 'manage' ? 'on' : ''}">관리</button></div>` : '';
@@ -2566,7 +2566,7 @@ $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('but
 // ───────── v2.01 (RC344) 멀티유저: 관리자 [내 계좌 | 관리] · 사용자 = 자기 계좌만 ─────────
 // 사용자 키로 받은 자료는 Apps Script가 이미 걸러서 보냄(다른 사람 줄 없음). 관리자 '내 계좌'는 앱에서 관리자 명의자 계좌만 남겨 보여 줌.
 function muTabs() {
-  if (ROLE === 'user') return [['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];
+  if (ROLE === 'user') return [['guide', '📘', '전략'], ['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];   // v2.01r (운용자 01-01 23:50): 오늘 앞에 전략 개요
   if (MODE === 'manage') return [['m_sum', '◎', '한눈에'], ['m_users', '👥', '사용자'], ['m_all', '▤', '계좌 전체'], ['m_ops', '⏱', '운용'], ['m_set', '⚙', '설정']];
   return [['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];
 }
@@ -2679,6 +2679,36 @@ function viewUserHome() {
   return `${band}${liveNews()}${todoC}${none}${acc}`;
 }
 // ── 사용자 설정 = [계좌설정 | 백테스트] ──
+// v2.01r (운용자 01-01 23:50): 사용자 '전략' 탭 — 쓸 수 있는 전략(비기너 IBS3, 프로 IBS3·TAIL)의 주요 개요
+const GUIDE = {
+  IBS3: { t: 'IBS3', sub: '눌린 날 종가에 나눠 사고, 평단 위에서 한 번에 팔기', tag: '비기너·프로',
+    rows: [['무엇을', 'SOXL(미국 반도체 3배 ETF) 하나만'],
+      ['언제 사나', '그날 종가가 하루 범위의 아래쪽(IBS 낮음)이거나 크게 밀린 날 — 장마감 직전 LOC(종가 지정가)로'],
+      ['얼마나', '시드를 분할수(기본 9회)로 나눠 사요 · 1회차 2배, 2회차 1.5배, 그 뒤 1배씩'],
+      ['언제 파나', '종가가 평단 이상이면 보유 전부를 LOC로 · 강세일 땐 평단 +3%에서'],
+      ['정리', '분할을 다 쓴(올인) 뒤 25거래일이 지나면 그날 종가로 모두 정리 — 손실이 날 수 있어요']],
+    note: '자주 사고 며칠 안에 파는 편이에요.' },
+  TAIL: { t: 'TAIL', sub: '장중 크게 밀린 날 아래꼬리 가격에 크게 사고, 짧게 익절', tag: '프로',
+    rows: [['무엇을', 'SOXL 하나만 (IBS3와 같은 종목)'],
+      ['언제 사나', '장중 크게 빠졌다가 저가 근처에 걸리는 날 — 저가 가까운 가격의 LOC로'],
+      ['얼마나', '분할수 기본 8회 · 1회차를 3배로 크게, 그 뒤 1배씩'],
+      ['언제 파나', '평단 +2%에서 보유 전부를 LOC로 · 강세(양봉 정배열·긴 아랫꼬리)일 땐 +6%'],
+      ['정리', '올인 뒤 10거래일이 지나면 그날 종가로 모두 정리 — 손실이 날 수 있어요']],
+    note: '첫 매수가 크고 보유가 짧아요. 움직임이 더 커요.' } };
+function viewGuide() {
+  const ks = btKinds(), me = muMe();
+  const card = (k) => { const g = GUIDE[k]; return `<div class="card gd"><div class="gd-h"><b>${esc(g.t)}</b><span class="chip">${esc(g.tag)}</span></div>
+    <div class="gd-sub">${esc(g.sub)}</div>${g.rows.map((r) => `<div class="gd-r"><span>${esc(r[0])}</span><div>${esc(r[1])}</div></div>`).join('')}
+    <div class="gd-note">${esc(g.note)}</div></div>`; };
+  const common = `<div class="card gd"><div class="gd-h"><b>매일 이렇게 움직여요</b></div>
+    <div class="gd-r"><span>장마감 전</span><div>마감 약 70초 전 시세로 서버가 계산해 LOC 주문을 보내요 (한국 새벽 5:59 · 서머타임 4:59)</div></div>
+    <div class="gd-r"><span>장마감 뒤</span><div>공식 종가가 나오면 다시 확인하고, 달라진 만큼은 애프터장·데이장에서 맞춰요</div></div>
+    <div class="gd-r"><span>내가 할 일</span><div>계좌 예수금이 모자라면 알려 드려요 — 표시된 시각 전에 입금하면 돼요</div></div></div>`;
+  const risk = `<div class="card gd warnc"><b>꼭 알아 두세요</b><div class="gd-note">SOXL은 하루에 ±10% 넘게도 움직이는 3배 레버리지 상품이에요. 과거 백테스트가 앞으로의 수익을 보장하지 않고, 투자 결과는 본인 책임이에요.
+    백테스트는 설정 › 백테스트에서 볼 수 있어요.</div></div>`;
+  return `<div class="gd-top"><b>${ks.length > 1 ? '내가 쓸 수 있는 전략 ' + ks.length + '가지' : '내 전략'}</b><span class="dim small">${esc(me.grade || '')}</span></div>`
+    + `<div class="${ks.length > 1 ? 'gdg' : ''}">${ks.map(card).join('')}</div>` + common + risk;
+}
 function viewUserStrat() {
   if (stratSub !== 'bt') stratSub = 'acct';
   const B = (v, t) => `<button data-sv="${v}" class="${stratSub === v ? 'on' : ''}">${t}</button>`;
