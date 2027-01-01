@@ -894,3 +894,10 @@ button.wide{width:100%;margin-top:12px}
 .utabs .uc{font-size:11px;font-weight:650;color:var(--dim);background:var(--bg2);border-radius:8px;padding:1px 6px}
 .utabs button.on .uc{color:#93c5fd}
 .utabs .odot{position:static;display:inline-block}
+
+.fee-own{color:#fbbf24}
+.acct-mini .fee{white-space:nowrap}
+.acgrid[hidden]{display:none!important}
+
+.card.news{padding:11px 14px;border-left:3px solid #3b82f6;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.card.news.ok{border-left-color:#22c55e}
