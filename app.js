@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01za';
+const APP_VER = 'v2.01zb';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2823,7 +2823,7 @@ function msumDetail(b) {
   if (!b.list.length) return '<div class="ms-d"><div class="dim small">계좌 없음</div></div>';
   const stc = (x) => x === '실전' ? 'ok' : /조회/.test(x) ? 'warn' : 'skip';
   // v2.01za (운용자 01-02 01:56): 실전 먼저, 그다음 등록 순서('설정' 탭 줄 순서)
-  const ordered = b.list.map((a, i) => ({ a, i })).sort((x, y) => ((y.a.st === '실전') - (x.a.st === '실전')) || (x.i - y.i)).map((x) => x.a);
+  const ordered = b.list.map((a, i) => ({ a, i, k: acctIx(a.id) })).sort((x, y) => ((y.a.st === '실전') - (x.a.st === '실전')) || (x.k - y.k) || (x.i - y.i)).map((x) => x.a);   // 실전 먼저, 그다음 계좌목록 순서
   return `<div class="ms-d">${ordered.map((a) => { const lv = a.lv, sp = splitOfAcct(a.id, a.kind);
     return `<div class="ms-a${a.run === '꺼짐' ? ' sim' : ''}"><div class="ms-h"><span><b>${esc(a.name)}</b> <span class="dim tiny">${esc(a.id)} · 명의자 ${esc(a.owner)}</span></span><span class="chips">${chip(stc(a.st), a.st === '조회 전용' ? '조회' : a.st)}${a.run === '꺼짐' ? chip('skip', '운용 꺼짐') : ''}</span></div>
       <div class="ms-g"><span>전략<b>${esc(a.kind)}${sp ? ' · ' + esc(sp) + '회' : ''}</b></span><span>시드<b>${esc(USD0(a.seed))}</b></span>
