@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01f';
+const APP_VER = 'v2.01g';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2587,7 +2587,7 @@ function muKinds() { return ROLE === 'user' ? muMe().kinds : ['IBS3', 'TAIL']; }
 const MU_ERR = { ADMIN_ONLY: '관리자만 할 수 있어요', NOT_YOURS: '내 계좌가 아니에요', OWNER_NOT_YOURS: '내가 등록한 명의자를 골라 주세요', LIMIT_ACCOUNTS: '계좌 수 한도에 닿았어요',
   LIMIT_KIND: '쓸 수 없는 전략이에요', LIMIT_SPLITS: '고를 수 없는 분할수예요', LIMIT_CAP: '총투자금액 한도를 넘어요', CONSENT: '실전 전환 동의가 필요해요', OID: '명의자 ID는 영문 대문자·숫자 1~12자',
   OID_TAKEN: '이미 있는 명의자 ID예요', UID: '사용자 ID는 영문 대문자로 시작 2~12자', UID_TAKEN: '이미 있는 사용자 ID예요', GRADE: '등급을 고르세요', NAME: '이름을 넣으세요', VALUE: '값 형식이 맞지 않아요',
-  NO_USER: '사용자를 찾지 못했어요', NO_OWNER: '명의자를 찾지 못했어요', FIELD: '바꿀 칸이 맞지 않아요', OP: '지원하지 않는 요청', NO_DATA_URL: '데이터 주소가 아직 기록 전 — 관리자 앱을 한 번 열면 기록돼요' };
+  NO_USER: '사용자를 찾지 못했어요', NO_OWNER: '명의자를 찾지 못했어요', OWNER_HAS_ACCOUNTS: '계좌가 남아 있어 지울 수 없어요 — 계좌를 먼저 해지하세요', FIELD: '바꿀 칸이 맞지 않아요', OP: '지원하지 않는 요청', NO_DATA_URL: '데이터 주소가 아직 기록 전 — 관리자 앱을 한 번 열면 기록돼요' };
 Object.assign(ACCT_ERR, MU_ERR);
 
 // ── 사용자 오늘 ──
@@ -2629,7 +2629,11 @@ function viewUserStrat() {
 }
 function muOwnerCard() {
   const me = muMe();
-  const rows = me.owners.map((x) => `<div class="r"><span><b>${esc(x.name)}</b> <span class="dim tiny">${esc(x.id)}</span></span><button class="mini" data-act="ow-edit" data-o="${esc(x.id)}" data-n="${esc(x.name)}">이름 바꾸기</button></div>`).join('');
+  const cnt = muOwnerAcctCount();
+  const rows = me.owners.map((x) => { const n = cnt[x.id] || 0;
+    return `<div class="r"><span><b>${esc(x.name)}</b> <span class="dim tiny">${esc(x.id)} · 계좌 ${n}개</span></span><span class="row">
+      <button class="mini" data-act="ow-edit" data-o="${esc(x.id)}" data-n="${esc(x.name)}">이름 바꾸기</button>
+      <button class="mini ${n ? 'off' : 'warnb'}" data-act="ow-del" data-o="${esc(x.id)}" data-n="${esc(x.name)}" data-c="${n}">삭제</button></span></div>`; }).join('');
   return `<div class="sec">명의자</div><div class="card rows">${rows || '<div class="dim small pad">아직 없어요 — 먼저 명의자를 등록하세요</div>'}
     <button class="newbtn" data-act="ow-new">＋ 명의자 등록</button></div>`;
 }
@@ -2640,6 +2644,14 @@ async function muOwnerNew(uid) {
   const j = await v1Post(b).catch(() => null);
   if (!j || !j.ok) { alert(MU_ERR[(j && j.error) || ''] || '등록 못 함 (' + ((j && j.error) || '연결') + ')'); return; }
   load(false);
+}
+function muOwnerAcctCount() { const c = {}; muAcctRows(FULL.tabs).forEach((r) => { const o = muAcctOwner(r); c[o] = (c[o] || 0) + 1; }); return c; }
+async function muOwnerDelete(oid, name, n) {   // 계좌가 하나도 없는 명의자만 (해지한 계좌는 안 셈)
+  if (+n > 0) { alert(`${name} (${oid})에게 계좌가 ${n}개 있어요.\n계좌를 모두 해지한 뒤에 명의자를 지울 수 있어요.`); return; }
+  if (!confirm(`명의자 ${name} (${oid})를 지울까요?\n같은 ID는 다시 등록할 수 있어요.`)) return;
+  const j = await v1Post({ op: 'owner_del', oid }).catch(() => null);
+  if (!j || !j.ok) { alert(j && j.error === 'OWNER_HAS_ACCOUNTS' ? `계좌가 ${j.n}개 남아 있어 지우지 못했어요 — 계좌를 먼저 해지하세요` : MU_ERR[(j && j.error) || ''] || '지우지 못함 (' + ((j && j.error) || '연결') + ') — Apps Script 새 버전 배포가 필요할 수 있어요'); return; }
+  banner(`명의자 ${oid} 지움`); setTimeout(() => banner(''), 2500); load(false);
 }
 async function muOwnerRename(oid, cur) {
   const name = (prompt(oid + ' 새 표시 이름', cur || '') || '').trim(); if (!name) return;
@@ -2674,6 +2686,7 @@ let muLinkShow = null;   // { uid, link }
 function viewMUsers() {
   const us = muUsers(), st = muStat(), om = muOwnerMap(), G = muGrades();
   const owners = (uid) => Object.keys(om).filter((o) => om[o] === uid);
+  const cnt = muOwnerAcctCount();
   const F = { cap: '총투자상한', accts: '계좌수', kinds: '전략', splits: '분할수' };
   const card = (u) => { const b = st[u.uid] || { n: 0, live: 0, seed: 0, bal: 0 }, g = G[u.grade] || {};
     const lim = Object.keys(F).map((f) => { const v = u[f] !== '' && u[f] != null ? u[f] : g[f]; const ch = u.changed.includes(f);
@@ -2682,7 +2695,7 @@ function viewMUsers() {
     return `<div class="card ucard${u.state === '중지' ? ' sim' : ''}"><div class="acct-h"><span><b>${esc(u.name)}</b> <span class="dim tiny">${esc(u.uid)}</span></span><span class="chips">${chip(u.state === '사용' ? 'ok' : 'bad', u.state)}${chip('skip', u.grade)}${u.link === '연결됨' ? '' : chip('warn', '연결 전')}</span></div>
       <div class="dim small">계좌 ${b.n} · 실전 ${b.live} (시드 ${USD0(b.seed)}) · 잔액 ${USD0(b.bal)}</div>
       <div class="lims">${lim}</div>
-      <div class="dim small mt8">명의자 ${owners(u.uid).map(esc).join(', ') || '없음'} <button class="mini" data-act="ow-new" data-u="${esc(u.uid)}">＋ 명의자</button> <button class="mini" data-act="ow-move" data-u="${esc(u.uid)}">명의자 옮겨 오기</button></div>
+      <div class="dim small mt8">명의자 ${owners(u.uid).map((o) => `<span class="owtag">${esc(o)} <span class="tiny">계좌 ${cnt[o] || 0}</span><button class="owx${cnt[o] ? ' off' : ''}" data-act="ow-del" data-o="${esc(o)}" data-n="${esc(o)}" data-c="${cnt[o] || 0}" aria-label="${esc(o)} 삭제">✕</button></span>`).join(' ') || '없음'} <button class="mini" data-act="ow-new" data-u="${esc(u.uid)}">＋ 명의자</button> <button class="mini" data-act="ow-move" data-u="${esc(u.uid)}">명의자 옮겨 오기</button></div>
       <div class="row mt8"><button class="mini" data-act="mu-grade" data-u="${esc(u.uid)}" data-g="${esc(u.grade)}">등급 바꾸기</button><button class="mini" data-act="mu-pair" data-u="${esc(u.uid)}">연결 링크 ${u.link === '연결됨' ? '다시' : ''} 만들기</button>
       <button class="mini ${u.state === '사용' ? 'warnb' : ''}" data-act="mu-state" data-u="${esc(u.uid)}" data-s="${u.state === '사용' ? '중지' : '사용'}">${u.state === '사용' ? '중지' : '다시 사용'}</button></div>${link}</div>`; };
   const gcard = `<div class="sec">등급 기본값 <span class="dim">사용자를 만들거나 등급을 바꿀 때 채워 주는 값 · 누르면 바꿈</span></div><div class="card rows">${Object.keys(G).map((k) =>
@@ -2704,6 +2717,7 @@ document.addEventListener('click', async (ev) => {
   const a = b.dataset.act;
   if (a === 'ow-new') return muOwnerNew(b.dataset.u || '');
   if (a === 'ow-edit') return muOwnerRename(b.dataset.o, b.dataset.n);
+  if (a === 'ow-del') return muOwnerDelete(b.dataset.o, b.dataset.n, b.dataset.c);
   if (ROLE !== 'admin') return;
   if (a === 'mu-new') { const uid = (prompt('사용자 ID (영문 대문자로 시작 2~12자, 고정)\n예: YOON') || '').trim().toUpperCase(); if (!uid) return;
     const name = (prompt('이름') || '').trim(); if (!name) return;

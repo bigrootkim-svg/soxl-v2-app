@@ -870,3 +870,9 @@ button.mini.warnb{background:rgba(248,113,113,.12)}
 button.wide{width:100%;margin-top:12px}
 .joinf button.primary{background:var(--accent);color:#0b1020;border:0;border-radius:12px;padding:12px;font-size:15px;font-weight:700}
 .bt .sg.tax.tax2{grid-template-columns:minmax(0,1fr) auto}
+
+.owtag{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:10px;padding:1px 2px 1px 8px;margin:2px 2px 2px 0;white-space:nowrap;color:var(--fg)}
+.owtag .tiny{color:var(--dim)}
+.owx{border:0;background:none;color:var(--bad);font-size:12px;padding:2px 6px;cursor:pointer;line-height:1}
+.owx.off{color:var(--dim);opacity:.5}
+.mini.off{opacity:.55}
