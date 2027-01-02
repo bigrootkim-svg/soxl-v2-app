@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02i';
+const APP_VER = 'v2.02j';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2098,34 +2098,26 @@ function splitSeg(kind, cur, dis) {
   return muSplitChoices(kind).map((n) => `<span data-v="${n}" class="${n === cur ? 'on' : ''}">${n}회</span>`).join('') + (dis ? '' : '');
 }
 const segVal = (id) => { const s = document.querySelector('#' + id + ' span.on'); return s ? s.dataset.v : ''; };
-// v2.02i (RC350, 관리자 01-02 11:18): 장부 맞춤 = 계좌별 자동(기본) | 알림만. 관리자(관리 › 설정)만 고르고, 사용자·내 계좌는 안내만.
-function syncOf(id) { const r = muRows('장부맞춤').find((x, i) => i > 0 && String(x[0]).trim().toUpperCase() === String(id).toUpperCase()); return r && r[1] === '알림만' ? '알림만' : '자동'; }
+// v2.02j (RC351, 관리자 01-02 11:56): 장부 맞춤 = 사용자별 자동(기본) | 알림만. 관리 › 사용자 카드에서만 바꿈, 계좌 창은 안내만.
+function syncOfU(uid) { const r = muRows('장부맞춤').find((x, i) => i > 0 && String(x[0]).trim().toUpperCase() === String(uid).toUpperCase()); return r && r[1] === '알림만' ? '알림만' : '자동'; }
+function syncUidOf(id) { return muOwnerMap()[OWN(id)] || 'ADMIN'; }
+function syncOf(id) {
+  if (ROLE === 'user') { const r = muRows('장부맞춤').find((x, i) => i > 0); return r && r[1] === '알림만' ? '알림만' : '자동'; }
+  return syncOfU(syncUidOf(id));
+}
+function syncSeg(uid) {
+  const m = syncOfU(uid), SEG = (v) => `<span data-act="sync-u" data-u="${esc(uid)}" data-m="${v}" class="${m === v ? 'on' : ''}">${v}</span>`;
+  return `<div class="sync mt8"><span class="small"><b>장부 맞춤</b> <span class="dim tiny">V1 보유 0주 되는 날</span></span><span class="seg2 sm">${SEG('자동')}${SEG('알림만')}</span><div class="tiny dim"><b>자동</b> = 장부를 현금 잔액으로 새로 시작 (다음 거래일부터) · <b>알림만</b> = 차이만 알리고 직접 '새로 시작' · ${uid === 'ADMIN' ? '관리자 계좌 모두' : '이 사용자의 모든 계좌'}</div></div>`;
+}
 function syncBox(id) {
   const m = syncOf(id);
-  const SEG = (v) => `<span data-ac="sync:${v}" class="${m === v ? 'on' : ''}">${v}</span>`;
-  if (ROLE === 'admin' && view === 'm_set') return `<div class="sync mt8"><span class="small"><b>장부 맞춤</b> <span class="dim tiny">보유 0주 되는 날 · 관리자만 바꿈</span></span><span class="seg2 sm" id="acSync">${SEG('자동')}${SEG('알림만')}</span><div class="tiny dim"><b>자동</b> = 매도로 0주가 된 날 장부를 현금 잔액으로 새로 시작 (다음 거래일부터) · 🌱 알림<br><b>알림만</b> = 장부와 잔액 차이만 알려 주고, 사용자가 직접 '새로 시작'</div></div>`;
-  return m === '자동' ? `<div class="syncu mt8">🌱 <b>장부 맞춤 · 자동</b><br><span class="tiny dim">매도로 V1 보유가 0주가 된 날, 장부를 현금 잔액으로 새로 시작해요 (다음 거래일부터) · 그날 알림으로 알려 드려요</span></div>`
-    : `<div class="syncu mt8">🔔 <b>장부 맞춤 · 알림만</b><br><span class="tiny dim">매도로 보유가 0주가 된 날, 장부와 현금 잔액 차이만 알려 드려요 · 맞추려면 위 '새로 시작으로 저장'</span></div>`;
-}
-async function syncSet(id, mode, d) {
-  if (syncOf(id) === mode) return;
-  acctMsg('장부 맞춤 저장 중…');
-  try {
-    const r = await v1Post({ op: 'acct_sync', id, mode });
-    if (!r || !r.ok) return acctMsg('장부 맞춤 저장 못 함 (' + ((r && r.error) || '?') + ')');
-    if (FULL && FULL.tabs) {
-      const rows = (FULL.tabs['장부맞춤'] || [['계좌', '방식', '바꾼 시각(UTC)']]).filter((x, i) => i === 0 || String(x[0]).trim().toUpperCase() !== String(id).toUpperCase());
-      rows.push([id, mode, new Date().toISOString()]); FULL.tabs['장부맞춤'] = rows; ls(LS.cache, JSON.stringify(FULL));
-    }
-    const box = d.querySelector('#acSync');
-    if (box) box.querySelectorAll('span').forEach((x) => x.classList.toggle('on', x.dataset.ac === 'sync:' + mode));
-    acctMsg('장부 맞춤 = ' + mode + ' · 다음 매도 날부터');
-  } catch (e) { acctMsg('연결이 안 됩니다'); }
+  const who = ROLE === 'admin' && view === 'm_set' ? ` · ${esc(syncUidOf(id) === 'ADMIN' ? '관리자' : syncUidOf(id))} 설정 (관리 › 사용자에서 바꿈)` : '';
+  return m === '자동' ? `<div class="syncu mt8">🌱 <b>장부 맞춤 · 자동</b><span class="tiny dim">${who}</span><br><span class="tiny dim">매도로 V1 보유가 0주가 된 날, 장부를 현금 잔액으로 새로 시작해요 (다음 거래일부터) · 그날 알림으로 알려 드려요</span></div>`
+    : `<div class="syncu mt8">🔔 <b>장부 맞춤 · 알림만</b><span class="tiny dim">${who}</span><br><span class="tiny dim">매도로 보유가 0주가 된 날, 장부와 현금 잔액 차이만 알려 드려요 · 맞추려면 위 '새로 시작으로 저장'</span></div>`;
 }
 function acctMsg(t) { const m = $('acMsg'); if (m) m.textContent = t; }
 async function acctAct(what, d) {
   if (what === 'x') { d.close(); return; }
-  if (/^sync:/.test(what)) return syncSet(d.dataset.id, what.slice(5), d);
   const R = parseAcctRes(data.tabs['계좌결과']);
   const keyIn = (($('acKey') || {}).value || '').trim(), secIn = (($('acSec') || {}).value || '').trim();
   let cipher = '';
@@ -2964,7 +2956,7 @@ function viewMUsers() {
     const link = muLinkShow && muLinkShow.uid === u.uid ? `<div class="linkbox"><div class="tiny dim">연결 링크 (10분 · 1회) — 사용자에게 보내 주세요</div><input readonly value="${esc(muLinkShow.link)}"><div class="row"><button class="mini" data-act="mu-copy">복사</button>${navigator.share ? '<button class="mini" data-act="mu-share">보내기</button>' : ''}</div></div>` : '';
     return `<div class="card ucard${u.state === '중지' ? ' sim' : ''}"><div class="acct-h"><span><b>${esc(u.uid)}</b></span><span class="chips">${chip(u.state === '사용' ? 'ok' : 'bad', u.state)}${chip('skip', u.grade)}${u.link === '연결됨' ? '' : chip('warn', '연결 전')}</span></div>
       <div class="dim small">계좌 ${b.n} · 실전 ${b.live} (시드 ${USD0(b.seed)}) · 잔액 ${USD0(b.bal)}</div>
-      <div class="lims">${lim}</div>
+      <div class="lims">${lim}</div>${syncSeg(u.uid)}
       ${(() => { const ds = muDevsOf(u.uid); return ds.length ? `<div class="dim small mt8">기기 ${ds.length}/2 ${ds.map((d) => `<span class="owtag">${esc(DEVLB(d))} <span class="tiny">${esc(MMDD(d.at))}</span><button class="owx" data-act="dev-del" data-u="${esc(u.uid)}" data-n="${esc(d.n)}" data-l="${esc(DEVLB(d))}" aria-label="기기 끊기">✕</button></span>`).join(' ')}</div>` : ''; })()}
       <div class="dim small mt8">명의자 ${owners(u.uid).map((o) => `<span class="owtag">${esc(o)} <span class="tiny">계좌 ${cnt[o] || 0}</span><button class="owx${cnt[o] ? ' off' : ''}" data-act="ow-del" data-o="${esc(o)}" data-n="${esc(o)}" data-c="${cnt[o] || 0}" aria-label="${esc(o)} 삭제">✕</button></span>`).join(' ') || '없음'} <button class="mini" data-act="ow-new" data-u="${esc(u.uid)}">＋ 명의자</button> <button class="mini" data-act="ow-move" data-u="${esc(u.uid)}">명의자 옮겨 오기</button></div>
       <div class="row mt8"><button class="mini" data-act="mu-grade" data-u="${esc(u.uid)}" data-g="${esc(u.grade)}">등급 바꾸기</button><button class="mini" data-act="mu-pair" data-u="${esc(u.uid)}">연결 링크 ${u.link === '연결됨' ? '다시' : ''} 만들기</button>
@@ -2973,7 +2965,7 @@ function viewMUsers() {
     `<div class="r"><span><b>${esc(k)}</b></span><span class="lims">${Object.keys(F).map((f) => `<span class="lim" data-act="gr-set" data-g="${esc(k)}" data-f="${f}" data-v="${esc(G[k][f] || '')}">${F[f]} <b>${esc(f === 'cap' ? USD0(num(G[k][f]) || 0) : G[k][f] || '-')}</b></span>`).join('')}</span></div>`).join('')}</div>`;
   return `${muPendCards(us)}${muInviteCard()}<div class="sec">사용자 <span class="dim">기기 최대 2대 (기본 1 + PC 1)</span></div>${us.filter((u) => u.state !== '대기').map(card).join('') || '<div class="card empty">아직 사용자가 없어요</div>'}
     <button class="card newbtn" data-act="mu-new">＋ 사용자 바로 만들기 <span class="dim tiny">(신청 없이 · 개인 연결 링크)</span></button>${gcard}
-    <div class="card edtip">관리자 밑 명의자: ${owners('ADMIN').map(esc).join(', ') || '(사용자에게 맡기지 않은 명의자는 모두 관리자 것)'}</div>`;
+    <div class="card edtip">관리자 밑 명의자: ${owners('ADMIN').map(esc).join(', ') || '(사용자에게 맡기지 않은 명의자는 모두 관리자 것)'}${syncSeg('ADMIN')}</div>`;
 }
 async function muAdmin(body, okMsg) {
   const j = await v1Post(body).catch(() => null);
@@ -2996,6 +2988,8 @@ document.addEventListener('click', async (ev) => {
     const grade = (prompt('등급: 비기너 또는 프로', '비기너') || '').trim();
     return muAdmin({ op: 'user_new', uid, name, grade }, '사용자를 만들었어요 — 연결 링크를 보내 주세요'); }
   if (a === 'mu-pair') return muAdmin({ op: 'user_pair', uid: b.dataset.u });
+  if (a === 'sync-u') { if (syncOfU(b.dataset.u) === b.dataset.m) return;
+    return muAdmin({ op: 'acct_sync', uid: b.dataset.u, mode: b.dataset.m }, (b.dataset.u === 'ADMIN' ? '관리자' : b.dataset.u) + ' 장부 맞춤 = ' + b.dataset.m + ' · 다음 매도 날부터'); }
   if (a === 'mu-state') { if (!confirm(b.dataset.u + (b.dataset.s === '중지' ? ' 사용자를 중지합니다.\n그 키로는 앱이 안 열려요 (계좌 주문은 따로 — 필요하면 계좌를 조회 전용으로 내리세요). 계속할까요?' : ' 사용자를 다시 씁니다.'))) return;
     return muAdmin({ op: 'user_set', uid: b.dataset.u, field: 'state', value: b.dataset.s }); }
   if (a === 'mu-grade') { const g = (prompt('등급: 비기너 또는 프로\n(바꾸면 이 사용자의 한도 칸은 새 등급 기본값으로)', b.dataset.g === '프로' ? '비기너' : '프로') || '').trim(); if (!g) return;
