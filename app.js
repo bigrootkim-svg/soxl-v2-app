@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02m';
+const APP_VER = 'v2.02n';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2970,9 +2970,10 @@ function viewMUsers() {
       <button class="mini ${u.state === '사용' ? 'warnb' : ''}" data-act="mu-state" data-u="${esc(u.uid)}" data-s="${u.state === '사용' ? '중지' : '사용'}">${u.state === '사용' ? '중지' : '다시 사용'}</button></div>${link}</div>`; };
   const gcard = `<div class="sec">등급 기본값 <span class="dim">사용자를 만들거나 등급을 바꿀 때 채워 주는 값 · 누르면 바꿈</span></div><div class="card rows">${Object.keys(G).map((k) =>
     `<div class="r"><span><b>${esc(k)}</b></span><span class="lims">${Object.keys(F).map((f) => `<span class="lim" data-act="gr-set" data-g="${esc(k)}" data-f="${f}" data-v="${esc(G[k][f] || '')}">${F[f]} <b>${esc(f === 'cap' ? USD0(num(G[k][f]) || 0) : G[k][f] || '-')}</b></span>`).join('')}</span></div>`).join('')}</div>`;
-  return `${muPendCards(us)}${muInviteCard()}<div class="sec">사용자 <span class="dim">기기 최대 2대 (기본 1 + PC 1)</span></div>${us.filter((u) => u.state !== '대기').map(card).join('') || '<div class="card empty">아직 사용자가 없어요</div>'}
+  // v2.02n (관리자 01-02 13:51): 관리자 밑 명의자·장부 맞춤 카드 = 사용자 탭 맨 위
+  return `<div class="card edtip">관리자 밑 명의자: ${owners('ADMIN').map(esc).join(', ') || '(사용자에게 맡기지 않은 명의자는 모두 관리자 것)'}${syncSeg('ADMIN')}</div>${muPendCards(us)}${muInviteCard()}<div class="sec">사용자 <span class="dim">기기 최대 2대 (기본 1 + PC 1)</span></div>${us.filter((u) => u.state !== '대기').map(card).join('') || '<div class="card empty">아직 사용자가 없어요</div>'}
     <button class="card newbtn" data-act="mu-new">＋ 사용자 바로 만들기 <span class="dim tiny">(신청 없이 · 개인 연결 링크)</span></button>${gcard}
-    <div class="card edtip">관리자 밑 명의자: ${owners('ADMIN').map(esc).join(', ') || '(사용자에게 맡기지 않은 명의자는 모두 관리자 것)'}${syncSeg('ADMIN')}</div>`;
+`;
 }
 async function muAdmin(body, okMsg) {
   const j = await v1Post(body).catch(() => null);
