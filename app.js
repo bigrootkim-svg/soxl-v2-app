@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02e';
+const APP_VER = 'v2.02f';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -529,14 +529,15 @@ function viewHome() {
   // 2. 할 일 (있을 때만) — 이체(지금 잔액 기준 여유 회차·예상 부족) + 단계·계좌 주의/차단 이유
   const todo = [];
   if (L) {
-    const byOwner = {};
-    L.runway.filter((r) => r.st === '이체 권장' || r.st === '부족').forEach((r) => { (byOwner[r.owner] = byOwner[r.owner] || []).push(r); });
-    Object.keys(byOwner).sort((x, y) => OWN_ORDER.indexOf(x) - OWN_ORDER.indexOf(y)).forEach((ow) => {
-      const rs = byOwner[ow], bad = rs.some((r) => r.st === '부족'), n = Math.min(...rs.map((r) => num(r.n)).filter((v) => v != null));
-      const bal = L.accts.filter((a) => a.owner === ow);
-      const det = bal.filter((a) => a.kind !== 'FUND').map((a) => `${a.id && bal.length > 2 ? NAME(a.id) : a.kind} 잔액 ${USD0(a.tot)}`).join(' · ');   // v12.24c: FUND(암살자 2호기)는 앱에서 뺌
-      todo.push({ k: bad ? 'bad' : 'warn', owner: ow, tag: '이체', t: `${ow} 예수금 ${isFinite(n) ? n + '회분' : ''} — 23:50 전에 이체 ${bad ? '필요' : '권장'}`, d: det });
-    });
+    // v2.02f: 이체는 계좌(전략)마다 한 줄 — 어느 사용자·명의자·전략 계좌인지 바로 보이게
+    const rwCode = (r) => { if (r.id) return r.id; const c = (SETH ? SETH.acct : []).find((z) => OWN(z.code) === r.owner && KIND(z.code).startsWith(String(r.kind).slice(0, 4))); return c ? String(c.code) : ''; };
+    L.runway.filter((r) => (r.st === '이체 권장' || r.st === '부족') && r.kind !== 'FUND').map((r) => ({ r, code: rwCode(r) }))
+      .sort((x, y) => (acctIx(x.code) - acctIx(y.code)) || String(x.code).localeCompare(String(y.code)))
+      .forEach(({ r, code }) => {
+        const bad = r.st === '부족', n = num(r.n), a = L.accts.find((z) => ROWIS(z, code || (r.owner + '_' + r.kind)));
+        const kd = code ? KIND(code) : r.kind, nm = code ? NAME(code) : r.owner;
+        todo.push({ k: bad ? 'bad' : 'warn', code, owner: r.owner, tag: '이체', t: `${nm}${nm !== kd ? ' · ' + kd : ''} 예수금 ${n != null ? n + '회분' : ''} — 23:50 전에 이체 ${bad ? '필요' : '권장'}`, d: a ? `잔액 ${USD0(a.tot)}` : '' });
+      });
     L.cash.filter((c) => c.short > 0).forEach((c) => todo.push({ k: 'bad', code: c.id || '', owner: c.owner, tag: '부족', t: `${c.id ? NAME(c.id) : c.owner + '_' + String(c.kind).slice(0, 1)} 오늘 예상 매수에 ${USDC(c.short)} 부족 — 23:50 전 이체`, d: `주문가능 ${USDC(c.able)}` }));
   }
   fixTodo().forEach((x) => todo.push(x));
