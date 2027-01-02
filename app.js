@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02j';
+const APP_VER = 'v2.02k';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2818,10 +2818,18 @@ function viewGuide() {
     <div class="gd-r"><span>장마감 뒤</span><div>공식 종가 확인 · 차이는 애프터장·데이장에서 보정</div></div>
     <div class="gd-r"><span>입금</span><div>예수금 부족 시 알림 · 표시된 시각 전 입금</div></div></div>`;
   const risk = `<div class="card gd warnc"><b>유의 사항</b><div class="gd-note">SOXL은 하루에 ±10% 넘게도 움직이는 3배 레버리지 상품이에요. 과거 백테스트가 앞으로의 수익을 보장하지 않고, 투자 결과는 본인 책임이에요.<br>백테스트는 설정 › 백테스트에서 볼 수 있어요.</div></div>`;
+  // v2.02k (관리자 01-02 12:59): 양도세 안내 = 유의 사항 다음
+  const taxRow = (a, b) => `<div class="gd-r"><span>${a}</span><div>${b}</div></div>`;
+  const tax = `<div class="card gd"><div class="gd-h"><b>양도세 안내</b></div>
+    ${taxRow('세율', '양도차익의 22% (지방소득세 포함)')}
+    ${taxRow('기본공제', '1인당 연 250만 원 · 모든 해외주식 손익을 합쳐서')}
+    ${taxRow('계산', '그해 1~12월 실현손익 − 손실 · 결제일 기준 (연말 마지막 거래는 다음 해로 잡힐 수 있어요)')}
+    ${taxRow('신고·납부', '다음 해 5월 본인이 직접 · 증권사 신고대행 서비스도 있어요')}
+    <div class="gd-note">이 앱은 세금을 신고·납부하지 않아요. 백테스트의 양도세는 전략별 참고치이고, 실제 세금은 다른 계좌·종목 손익까지 합쳐 계산돼요. 자세한 건 세무사와 상의하세요.</div></div>`;
   const flow = [['①', '명의자·계좌 등록', '명의자 → 계좌 · 전략·시드·앱키'], ['②', '장마감 전 자동 주문', '파이썬 계산 · LOC 전송'], ['③', '장마감 뒤 확인·보정', '공식 종가 대조'], ['④', '앱에서 결과 확인', '주문·체결·손익']];
   const struct = `<div class="card gd"><div class="gd-h"><b>운용 구조</b></div><div class="gflow">${flow.map((f, i) => `<div class="gf"><span class="gfn">${f[0]}</span><b>${esc(f[1])}</b><span class="dim tiny">${esc(f[2])}</span></div>${i < flow.length - 1 ? '<span class="gfa">→</span>' : ''}`).join('')}</div></div>`;
   return struct + ``
-    + `<div class="${ks.length > 1 ? 'gdg' : ''}">${ks.map(card).join('')}</div>` + risk;
+    + `<div class="${ks.length > 1 ? 'gdg' : ''}">${ks.map(card).join('')}</div>` + risk + tax;
 }
 function viewUserStrat() {
   if (stratSub !== 'bt') stratSub = 'acct';
