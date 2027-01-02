@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02h';
+const APP_VER = 'v2.02i';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2019,6 +2019,7 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     <div class="two">${acctField('acSeedIn', '시드 (USD)', curSeed == null ? '' : String(curSeed), 'inputmode="decimal"' + (heldN > 0 ? ' disabled' : ''))}${acctField('acStart', '첫 매매일', String(a.start || ''), `type="date" min="${first}"` + (heldN > 0 ? ' disabled' : ''))}</div>
     <label>분할수 <span class="dim">(지금 ${esc(String(splitOfAcct(id, a.kind)))}회)</span></label><div class="seg2${heldN > 0 ? ' dis' : ''}" id="acSplit">${splitSeg(a.kind, splitOfAcct(id, a.kind))}</div>
     <div class="tiny dim">지금 시드 ${curSeed == null ? '-' : USD0(curSeed)} · 시작일 ${esc(a.start || '-')} · 분할수 ${esc(String(splitOfAcct(id, a.kind)))}회${(() => { const f = feeOfAcct(id, String(a.kind || '').trim().toUpperCase()); return f ? ' · ' + esc(FEE_T(f)) + (f.own ? ' (이 계좌 실제 체결로 맞춤)' : ' (전략 기본값)') : ''; })()} · 바꾸면 그날부터 이 시드로 장부를 새로 계산(새로 시작) · 6시간 안 되돌리기</div>${lock}
+    ${syncBox(id)}
     <div class="row"><button type="button" data-ac="restart"${heldN > 0 ? ' disabled' : ''}>새로 시작으로 저장</button></div>
     </div><div>
     <div class="acsec">③ 메리츠 앱키</div><div class="tiny dim">메리츠증권 오픈API 포털에서 발급받은 앱키·시크릿·만료일</div>${pcKeyHint()}
@@ -2097,9 +2098,34 @@ function splitSeg(kind, cur, dis) {
   return muSplitChoices(kind).map((n) => `<span data-v="${n}" class="${n === cur ? 'on' : ''}">${n}회</span>`).join('') + (dis ? '' : '');
 }
 const segVal = (id) => { const s = document.querySelector('#' + id + ' span.on'); return s ? s.dataset.v : ''; };
+// v2.02i (RC350, 관리자 01-02 11:18): 장부 맞춤 = 계좌별 자동(기본) | 알림만. 관리자(관리 › 설정)만 고르고, 사용자·내 계좌는 안내만.
+function syncOf(id) { const r = muRows('장부맞춤').find((x, i) => i > 0 && String(x[0]).trim().toUpperCase() === String(id).toUpperCase()); return r && r[1] === '알림만' ? '알림만' : '자동'; }
+function syncBox(id) {
+  const m = syncOf(id);
+  const SEG = (v) => `<span data-ac="sync:${v}" class="${m === v ? 'on' : ''}">${v}</span>`;
+  if (ROLE === 'admin' && view === 'm_set') return `<div class="sync mt8"><span class="small"><b>장부 맞춤</b> <span class="dim tiny">보유 0주 되는 날 · 관리자만 바꿈</span></span><span class="seg2 sm" id="acSync">${SEG('자동')}${SEG('알림만')}</span><div class="tiny dim"><b>자동</b> = 매도로 0주가 된 날 장부를 현금 잔액으로 새로 시작 (다음 거래일부터) · 🌱 알림<br><b>알림만</b> = 장부와 잔액 차이만 알려 주고, 사용자가 직접 '새로 시작'</div></div>`;
+  return m === '자동' ? `<div class="syncu mt8">🌱 <b>장부 맞춤 · 자동</b><br><span class="tiny dim">매도로 V1 보유가 0주가 된 날, 장부를 현금 잔액으로 새로 시작해요 (다음 거래일부터) · 그날 알림으로 알려 드려요</span></div>`
+    : `<div class="syncu mt8">🔔 <b>장부 맞춤 · 알림만</b><br><span class="tiny dim">매도로 보유가 0주가 된 날, 장부와 현금 잔액 차이만 알려 드려요 · 맞추려면 위 '새로 시작으로 저장'</span></div>`;
+}
+async function syncSet(id, mode, d) {
+  if (syncOf(id) === mode) return;
+  acctMsg('장부 맞춤 저장 중…');
+  try {
+    const r = await v1Post({ op: 'acct_sync', id, mode });
+    if (!r || !r.ok) return acctMsg('장부 맞춤 저장 못 함 (' + ((r && r.error) || '?') + ')');
+    if (FULL && FULL.tabs) {
+      const rows = (FULL.tabs['장부맞춤'] || [['계좌', '방식', '바꾼 시각(UTC)']]).filter((x, i) => i === 0 || String(x[0]).trim().toUpperCase() !== String(id).toUpperCase());
+      rows.push([id, mode, new Date().toISOString()]); FULL.tabs['장부맞춤'] = rows; ls(LS.cache, JSON.stringify(FULL));
+    }
+    const box = d.querySelector('#acSync');
+    if (box) box.querySelectorAll('span').forEach((x) => x.classList.toggle('on', x.dataset.ac === 'sync:' + mode));
+    acctMsg('장부 맞춤 = ' + mode + ' · 다음 매도 날부터');
+  } catch (e) { acctMsg('연결이 안 됩니다'); }
+}
 function acctMsg(t) { const m = $('acMsg'); if (m) m.textContent = t; }
 async function acctAct(what, d) {
   if (what === 'x') { d.close(); return; }
+  if (/^sync:/.test(what)) return syncSet(d.dataset.id, what.slice(5), d);
   const R = parseAcctRes(data.tabs['계좌결과']);
   const keyIn = (($('acKey') || {}).value || '').trim(), secIn = (($('acSec') || {}).value || '').trim();
   let cipher = '';

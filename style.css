@@ -934,3 +934,5 @@ button.wide{width:100%;margin-top:12px}
 .kexp{white-space:nowrap}
 
 .pchint{margin:8px 0;padding:8px 10px;border:1px solid var(--line,#345);border-left:3px solid #4aa3ff;border-radius:8px;background:rgba(74,163,255,.08);font-size:12.5px;line-height:1.45}
+
+.sync{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;padding:8px 10px;margin-bottom:8px;border:1px solid var(--line,#345);border-radius:8px}.sync .tiny{grid-column:1/-1}.seg2.sm span{padding:4px 12px;font-size:12.5px;cursor:pointer}.syncu{padding:8px 10px;margin-bottom:8px;border-radius:8px;background:rgba(74,163,255,.08);border-left:3px solid #4aa3ff;font-size:13px;line-height:1.45}
