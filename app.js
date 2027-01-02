@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02x';
+const APP_VER = 'v2.03a';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1692,7 +1692,7 @@ let setEdit = null;
 function editValue(fmt, raw) {
   const v = String(raw || '').trim();
   if (fmt === 'onoff') return v === '켜짐' || v === '꺼짐' ? v : null;
-  if (fmt === 'pct') { const x = v.replace(/%$/, ''); return /^-?\d{1,4}(\.\d{1,4})?$/.test(x) && Math.abs(+x) <= 1000 ? x + '%' : null; }
+  if (fmt === 'pct') { const x = v.replace(/%$/, ''); return /^-?\d{1,4}(\.\d{1,4})?$/.test(x) && Math.abs(+x) <= 5000 ? x + '%' : null; }
   if (fmt === 'mult') return /^\d{1,2}(\.\d{1,2})?$/.test(v) && +v <= 10 ? v : null;
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(v)) return null;
   if (fmt === 'num') return +v <= 100 ? v : null;
