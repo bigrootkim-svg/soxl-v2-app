@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02p';
+const APP_VER = 'v2.02r';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1934,7 +1934,7 @@ function acctList(st, markOf) {   // v12.25c: '계좌목록' — 계좌마다 �
   const nopub = R.pub ? '' : '<div class="tiny t-warn mt8">서버 연결 준비가 아직 안 됐어요 — 잠시 뒤 ↻로 다시 열어 주세요</div>';
   return `${ROLE === 'admin' && view === 'm_set' ? '' : '<div class="sec">계좌목록 <span class="dim">● 운용 켜짐 · 시작일 · 시작 시드 · 🐍 파이썬 실주문</span></div>'}${utabs}<div class="card">${rows ? '' : '<div class="dim small pad">이 사용자는 아직 계좌가 없어요</div>'}
     <div class="acc1 hd"><span></span><span><span class="nmh1">이름 · ID</span><span class="nmh2">이름</span></span><span class="aid2">ID</span><span>명의자</span><span></span><span>전략·분할</span><span>시작일</span><span class="r">시작 시드</span></div>${rows}
-    ${ROLE === 'admin' && view === 'm_set' ? '' : (ROLE === 'user' && muMe().accts && st.acct.length >= muMe().accts) ? `<div class="tiny dim pad">계좌 수 한도(${muMe().accts}개)를 다 썼어요 · 늘리려면 관리자에게</div>` : '<button class="newbtn" data-act="ac-new">＋ 계좌 등록</button>'}${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
+    ${ROLE === 'admin' && view === 'm_set' ? '' : (ROLE === 'user' && muMe().accts && st.acct.length >= muMe().accts) ? '' : '<button class="newbtn" data-act="ac-new">＋ 계좌 등록</button>'}${recent ? '<div class="mt8">' + recent + '</div>' : ''}${waiting}${nopub}</div>`;
 }
 function acctDlg() {
   let d = $('acctDlg');
@@ -2880,7 +2880,7 @@ function muOwnerCard() {
       <button class="mini" data-act="ow-edit" data-o="${esc(x.id)}" data-n="${esc(x.name)}">이름 바꾸기</button>
       <button class="mini ${n ? 'off' : 'warnb'}" data-act="ow-del" data-o="${esc(x.id)}" data-n="${esc(x.name)}" data-c="${n}">삭제</button></span></div>`; }).join('');
   return `<div class="sec">명의자</div><div class="card rows">${rows || '<div class="dim small pad">아직 없어요 — 먼저 명의자를 등록하세요</div>'}
-    ${me.accts && muMyAcctCount() >= me.accts ? `<div class="tiny dim pad">계좌 수 한도(${me.accts}개)가 차서 명의자를 더 등록할 수 없어요 · 늘리려면 관리자에게</div>` : '<button class="newbtn" data-act="ow-new">＋ 명의자 등록</button>'}</div>`;
+    ${me.accts && muMyAcctCount() >= me.accts ? '' : '<button class="newbtn" data-act="ow-new">＋ 명의자 등록</button>'}</div>`;
 }
 async function muOwnerNew(uid) {
   // v2.02o (관리자 01-02 14:08): 이름만 받음 · 명의자 ID는 Apps Script가 자동으로 정함 (등록 뒤 고정)
@@ -2959,7 +2959,7 @@ function pcCard() {
   const box = live ? `<div class="linkbox"><div class="tiny dim">${until}까지 · 한 번만 · PC에서 열면 연결돼요</div><input readonly value="${esc(pcLink.link)}"><div class="row">${navigator.share ? '<button class="mini" data-act="pc-share">보내기 (카톡·메일)</button>' : ''}<button class="mini" data-act="pc-copy">복사</button></div></div>` : '';
   const list = devs.map((d) => `<div class="r"><span><b>${esc(DEVLB(d))}</b>${d.me ? ' <span class="dim">(이 기기)</span>' : ''}<span class="tiny dim blk">${esc(MMDD(d.at))} 연결 · ${esc(d.how || '')}</span></span>${d.me ? '' : `<button class="mini warnb" data-act="dev-del" data-n="${esc(d.n)}" data-l="${esc(DEVLB(d))}">끊기</button>`}</div>`).join('');
   return `<div class="sec">💻 PC 연결 <span class="dim">${admin ? '관리자 키 그대로' : `기기 최대 ${max}대`}</span></div><div class="card rows">
-    <div class="tiny dim pad">PC에서 앱키를 붙여 넣으면 편해요 · 링크를 카톡 '나에게 보내기'나 메일로 PC에 보내 여세요 · ${admin ? '관리자 키가 그 PC에도 들어가요' : '휴대폰은 그대로 연결돼 있어요'}</div>
+    <div class="tiny dim pad">PC에서 앱키를 붙여 넣으면 편해요<br>링크를 카톡 '나에게 보내기'나 메일로 PC에 보내 여세요<br>${admin ? '관리자 키가 그 PC에도 들어가요' : '휴대폰은 그대로 연결돼 있어요'}</div>
     ${full ? `<div class="tiny t-warn pad">기기 ${max}대가 모두 연결돼 있어요 · 새로 연결하려면 한 대를 끊으세요</div>` : live ? box : '<button class="newbtn" data-act="pc-link">PC 연결 링크 만들기 <span class="dim tiny">(10분 · 1번)</span></button>'}
     ${list ? `<div class="tiny dim pad">연결된 기기 ${devs.length}/${max}</div>${list}` : ''}</div>`;
 }
