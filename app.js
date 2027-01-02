@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02v';
+const APP_VER = 'v2.02w';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2590,7 +2590,23 @@ function render() {
   if (!data || !data.tabs) { $('main').innerHTML = '<div class="empty">아직 받은 데이터가 없습니다<br><br>⚙에서 연결을 설정하세요</div>'; return; }
   const seg = ROLE === 'admin' ? `<div class="modeseg"><button data-mode="mine" class="${MODE === 'mine' ? 'on' : ''}">내 계좌</button><button data-mode="manage" class="${MODE === 'manage' ? 'on' : ''}">관리</button></div>` : '';
   try { $('main').innerHTML = seg + VIEWS[view](); } catch (e) { $('main').innerHTML = seg + (ROLE === 'user' ? '<div class="empty">화면을 그리지 못했어요 — ↻</div>' : raw('요약')); }
+  pinTop();
 }
+
+// v2.02w: 위 메뉴(내 계좌|관리, 계좌설정|백테스트, 사용자·명의자 탭)도 아래 메뉴처럼 떠 있게 — 화면 맨 앞에 붙은 메뉴만 한 묶음으로
+const PIN_SEL = '.modeseg,.subseg,.utabs,.otabs';
+function pinTop() {
+  const m = $('main'); if (!m) return;
+  const top = document.querySelector('header.top'); if (top) document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px');
+  const lead = []; for (const el of m.children) { if (el.matches(PIN_SEL)) lead.push(el); else break; }
+  if (!lead.length) return;
+  const bar = document.createElement('div'); bar.className = 'pinbar';
+  m.insertBefore(bar, lead[0]); lead.forEach((el) => bar.appendChild(el));
+  pinShadow();
+}
+function pinShadow() { const b = document.querySelector('.pinbar'); if (b) b.classList.toggle('stuck', window.scrollY > 4); }
+window.addEventListener('scroll', pinShadow, { passive: true });
+window.addEventListener('resize', () => { const top = document.querySelector('header.top'); if (top) document.documentElement.style.setProperty('--toph', top.offsetHeight + 'px'); });
 
 function banner(t, bad) { const b = $('banner'); if (!t) { b.hidden = true; return; } b.hidden = false; b.textContent = t; b.className = 'banner' + (bad ? ' bad' : ''); }
 function sub(t) { $('sub').textContent = t; }
