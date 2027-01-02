@@ -931,3 +931,4 @@ button.wide{width:100%;margin-top:12px}
 .lvprep label.chk input[type=checkbox]{width:14px!important;height:14px!important;min-height:0!important;padding:0!important;margin:0!important;flex:0 0 auto}
 
 .ti .who{display:block;font-size:11px;color:var(--mute,#8a93a6);margin-bottom:1px}
+.kexp{white-space:nowrap}

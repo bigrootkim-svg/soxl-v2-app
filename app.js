@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02c';
+const APP_VER = 'v2.02d';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -624,7 +624,23 @@ function viewHome() {
       ${why}${MG ? '' : `<div class="ol-h first">주문</div>${ordHtml}`}<div class="ol-h${MG && !why ? ' first' : ''}">단계 <span class="dim">끝난 시각(한국)</span></div><ul class="tl">${st.map(li).join('')}</ul></details>`;
     return pk === 'ok' ? `${band}${todoC}${prevC}` : `${band}${prevC}${todoC}`;
   }
-  return `${band}${todoC}${tiles}${acc}${tl}`;
+  return `${band}${todoC}${tiles}${acc}${tl}${MG ? srvCard() : ''}`;
+}
+// v2.02d (관리자 01-02 09:49 '3번'): 관리 › 운용 맨 아래 서버 한 줄 — 대시보드 '서버' 탭 [항목, 값, 상태, 비고] (서버가 씀, 없으면 안 보임)
+function srvCard() {
+  const rows = ((data.tabs && data.tabs['서버']) || []).slice(1).filter((r) => r && r[0]);
+  if (!rows.length) return '';
+  const k = (w) => (/차단|실패|멈춤|꺼짐|만료/.test(w) ? 'bad' : /주의|임박|확인/.test(w) ? 'warn' : 'ok');
+  const worst = rows.map((r) => k(String(r[2] || ''))).sort((x, y) => rank(y) - rank(x))[0] || 'ok';
+  const key = rows.find((r) => r[0] === '키 만료'), ver = rows.find((r) => r[0] === '버전');
+  // 키 만료 줄 5번째 칸 = 어느 키인지 (MARKET · TOSS · 계좌 ID) → '사용자 · 키'로 표시 (관리자 01-02 09:53 "사용자ID도 포함")
+  const keyWho = (slot) => { slot = String(slot || '').trim(); if (!slot) return ''; if (slot === 'MARKET') return '관리자 · 시세 키'; if (slot === 'TOSS') return '관리자 · 토스 키';
+    const u = muOwnerMap()[OWN(slot)] || 'ADMIN'; return `${u === 'ADMIN' ? '관리자' : u} · ${NAME(slot)} 앱키`; };
+  if (key && key[4]) key[1] = `${keyWho(key[4])} ${key[1]}`;
+  const head = `<b>서버</b> · <span class="t-${worst}">${esc(LABEL[worst])}</span>${key ? ` · 키 만료 ${esc(key[1])}` : ''}${ver ? ` · ${esc(ver[1])}` : ''}`;
+  const li = rows.map((r) => { const kk = String(r[2] || '') ? k(String(r[2])) : 'ok';
+    return `<li class="s-${kk}"><span class="ic">${ICON[kk]}</span><div><div class="nm">${esc(r[0])}</div>${r[3] ? `<div class="cd dim">${esc(r[3])}</div>` : ''}</div><div class="tm"><b>${esc(r[1])}</b></div></li>`; }).join('');
+  return `<details class="card stg"${worst === 'ok' ? '' : ' open'}><summary><span>${head}</span><span class="caret">▾</span></summary><ul class="tl">${li}</ul></details>`;
 }
 
 const ST_KIND = (t) => /^체결$/.test(t) ? 'ok' : /일부/.test(t) ? 'warn' : /미체결|안 보냄|모의/.test(t) ? 'skip' : /전송됨/.test(t) ? 'lock' : /불명|실패|거부|못 찾음/.test(t) ? 'bad' : 'skip';
@@ -1081,7 +1097,7 @@ function viewAccounts() {
     const hasN = !!lr && lr.n != null && lr.n !== '';
     const rcls = hasN ? (lr.st === '부족' ? 't-bad' : lr.st === '충분' ? 't-ok' : 't-warn') : '';
     const feeA = (() => { const sr = SET && SET.acct.find((y) => String(y.code).slice(0, 6) === String(x.code).slice(0, 6)); return sr ? feeOfAcct(String(sr.code), String(sr.kind || '').trim().toUpperCase()) : null; })();
-    const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${isSim ? '' : ''}${!isSim && lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}${feeA ? ` · <span class="fee${feeA.own ? ' fee-own' : ''}">${esc(FEE_T(feeA))}</span>` : ''}</span>`;
+    const mini = `<span class="acct-mini">${seed != null ? '시드 ' + esc(USD0(seed)) : ''}${isSim ? '' : ''}${!isSim && lv && lv.tot != null ? (seed != null ? ' · ' : '') + '잔액 ' + esc(USD0(lv.tot)) + (hasN ? ` <span class="${rcls}">(${esc(lr.n)}회분)</span>` : '') : ''}${feeA ? ` · <span class="fee${feeA.own ? ' fee-own' : ''}">${esc(FEE_T(feeA))}</span>` : ''}${expTag(x.code)}</span>`;
     const realQ = v1HeldOf(x);   // v1.01e: 새로 시작 막기 = V1 보유분만 (암살자·수동 몫은 빼고)
     const since = seed != null ? sinceLine(x.since, String(x.code).slice(0, 6), anyUndo) : '';   // v12.18ze: 시드 밑에 언제 생긴 시드인지
     // v12.20b: 실계좌 보유·평단·평가손익 = 그 전략(V1 장부) 몫만, 수동·암살자 몫은 보유 칸 아래 작게 '그 밖 n주'
@@ -1838,12 +1854,20 @@ const ACCT_RES_KO = { RC338_REGISTERED_READ_ONLY: '등록 완료 · 조회 전�
   RC297_KEY_REPLACED: '앱키 교체 완료', RC297_LIVE_SET: '실전으로 올림 · 다음 사전점검부터', RC297_SIM_SET: '조회 전용으로 내림 (주문은 모의)', RC297_ID_TAKEN: '이미 있는 계좌 ID', RC297_APP_KEY_ALREADY_USED: '다른 계좌가 쓰는 앱키',
   RC297_TOKEN_FAILED: '앱키로 토큰을 못 받음 — 앱키·시크릿 확인', RC297_LIVE_NEEDS_SHEET_INDEPENDENCE: '앱에서 만든 계좌는 아직 모의만 (원본 시트 없이 주문하는 단계 뒤 실전)',
   RC297_TOO_MANY_ACCOUNTS: '계좌는 최대 10개', RC297_CIPHER_OLD_KEY: '서버 공개키가 바뀜 — 앱을 새로 고친 뒤 다시', RC297_CRYPTO_LIBRARY_MISSING: '서버 암호 모듈 없음 — 서버 설치 다시' };
+// v2.02d (관리자 01-02 09:54): 계좌 카드 '앱키 만료 n일 남음' — '계좌결과' 상태 줄 5번째 칸(서버가 씀), 30일 안 = 주의색
+function expTag(code) {
+  const R = parseAcctRes(data.tabs && data.tabs['계좌결과']); if (!R || !R.exp) return '';
+  const id = Object.keys(R.exp).find((k) => k === String(code) || String(k).slice(0, 6) === String(code).slice(0, 6)); if (!id) return '';
+  const d = Math.round((Date.parse(R.exp[id] + 'T00:00:00+09:00') - Date.now()) / 864e5);
+  const c = d < 0 ? 't-bad' : d <= 30 ? 't-warn' : 'dim';
+  return ` · <span class="kexp ${c}">${d < 0 ? '앱키 만료됨' : `앱키 만료 ${d}일 남음`}</span>`;
+}
 function parseAcctRes(rows) {     // '계좌결과' 탭: 1행 [계좌결과, 공개키, 키ID, 시각], '상태' 줄, 결과 줄
   // v12.27d: 탭이 비었거나 상태 줄이 없으면(12-27 실제로 빈 채 발견 → 전부 모의로 보임) 마지막으로 알던 상태를 씀
   const ok = rows && rows.length && rows[0][0] === '계좌결과';
-  const o = { pub: ok ? rows[0][1] : '', kid: ok ? rows[0][2] : '', at: ok ? rows[0][3] : '', status: {}, made: {}, res: [] };
+  const o = { pub: ok ? rows[0][1] : '', kid: ok ? rows[0][2] : '', at: ok ? rows[0][3] : '', status: {}, made: {}, exp: {}, res: [] };
   if (ok) rows.slice(2).forEach((r) => {
-    if (r[0] === '상태') { o.status[r[1]] = r[2]; if (r[3]) o.made[r[1]] = true; }
+    if (r[0] === '상태') { o.status[r[1]] = r[2]; if (r[3]) o.made[r[1]] = true; if (/^\d{4}-\d{2}-\d{2}$/.test(String(r[4] || ''))) o.exp[r[1]] = String(r[4]); }
     else if (r[0]) o.res.push({ ref: r[0], act: r[1], id: r[2], code: r[3], note: r[4], when: r[5] });
   });
   if (Object.keys(o.status).length) {
