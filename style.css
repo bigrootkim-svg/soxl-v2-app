@@ -936,3 +936,13 @@ button.wide{width:100%;margin-top:12px}
 .pchint{margin:8px 0;padding:8px 10px;border:1px solid var(--line,#345);border-left:3px solid #4aa3ff;border-radius:8px;background:rgba(74,163,255,.08);font-size:12.5px;line-height:1.45}
 
 .sync{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;padding:8px 10px;margin-bottom:8px;border:1px solid var(--line,#345);border-radius:8px}.sync .tiny{grid-column:1/-1}.seg2.sm span{padding:4px 12px;font-size:12.5px;cursor:pointer}.syncu{padding:8px 10px;margin-bottom:8px;border-radius:8px;background:rgba(74,163,255,.08);border-left:3px solid #4aa3ff;font-size:13px;line-height:1.45}
+/* v2.02o 처음 시작 · 앱키 받는 방법 */
+.start .stp{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.start .stp small{display:block;color:var(--muted);font-size:12px}
+.start .stn{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;border:1px solid var(--line);color:var(--dim)}
+.start .stp.now .stn{background:var(--accent);color:#06121f;border-color:var(--accent);font-weight:700}
+.start .stp.now b{color:var(--accent)}
+.start .stp.done{opacity:.6}.start .stp.done .stn{color:var(--ok,#4ade80)}
+.start .newbtn{margin-top:10px}
+.keyhow{margin:8px 0;font-size:12.5px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.keyhow summary{cursor:pointer;font-weight:600}.keyhow ol{margin:8px 0 4px 18px;padding:0;line-height:1.6}

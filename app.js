@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02n';
+const APP_VER = 'v2.02o';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1969,7 +1969,12 @@ function acctOpenNew() {
     <label>전략</label><div class="seg2" id="acKind">${muKinds().map((k, i) => `<span data-v="${k}" class="${i ? '' : 'on'}">${k}</span>`).join('')}</div>
     <label>분할수 <span class="dim">(등록 뒤엔 새로 시작할 때만 바꿈)</span></label><div class="seg2" id="acSplit" data-follow="1">${splitSeg(muKinds()[0], splitDefault(muKinds()[0]))}</div>
     </div></div>
-    <div class="ackey"><div class="acsec">메리츠 앱키</div><div class="tiny dim">메리츠증권 오픈API 포털에서 발급받은 앱키·시크릿·만료일</div>${pcKeyHint()}
+    <div class="ackey"><div class="acsec">메리츠 앱키</div><div class="tiny dim">메리츠증권 오픈API 포털에서 발급받은 앱키·시크릿·만료일</div><details class="keyhow"><summary>앱키 받는 방법 <span class="dim">(처음이면 펼치기)</span></summary><ol>
+      <li>메리츠증권 해외주식 계좌를 먼저 만들어요</li>
+      <li>메리츠증권 오픈API 포털에 그 계좌로 로그인 → API 이용 신청</li>
+      <li>발급 화면에서 <b>앱키</b>·<b>시크릿</b>을 복사하고 <b>만료일</b>을 확인</li>
+      <li>이 칸에 붙여 넣기 · 휴대폰보다 PC가 편해요 (설정 › 계좌설정 맨 아래 PC 연결 링크)</li></ol>
+      <div class="tiny dim">포털 메뉴 이름은 바뀔 수 있어요 · 앱키는 서버 공개키로 잠가서 보내요</div></details>${pcKeyHint()}
     <div class="seg2" id="acKM"><span data-v="sim" class="on">앱키 없음 · 모의</span><span data-v="key">앱키 있음 · 조회 전용</span></div>
     <div class="tiny dim mt8" id="acKMt">🧪 파이썬 장부로 주문을 계산·기록만 해요 · 증권사 조회·주문 없음 · 앱키는 나중에 계좌 바꾸기에서 넣을 수 있어요</div>
     <div class="acgrid" id="acKeyBox" hidden><div>
@@ -2022,7 +2027,12 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     ${syncBox(id)}
     <div class="row"><button type="button" data-ac="restart"${heldN > 0 ? ' disabled' : ''}>새로 시작으로 저장</button></div>
     </div><div>
-    <div class="acsec">③ 메리츠 앱키</div><div class="tiny dim">메리츠증권 오픈API 포털에서 발급받은 앱키·시크릿·만료일</div>${pcKeyHint()}
+    <div class="acsec">③ 메리츠 앱키</div><div class="tiny dim">메리츠증권 오픈API 포털에서 발급받은 앱키·시크릿·만료일</div><details class="keyhow"><summary>앱키 받는 방법 <span class="dim">(처음이면 펼치기)</span></summary><ol>
+      <li>메리츠증권 해외주식 계좌를 먼저 만들어요</li>
+      <li>메리츠증권 오픈API 포털에 그 계좌로 로그인 → API 이용 신청</li>
+      <li>발급 화면에서 <b>앱키</b>·<b>시크릿</b>을 복사하고 <b>만료일</b>을 확인</li>
+      <li>이 칸에 붙여 넣기 · 휴대폰보다 PC가 편해요 (설정 › 계좌설정 맨 아래 PC 연결 링크)</li></ol>
+      <div class="tiny dim">포털 메뉴 이름은 바뀔 수 있어요 · 앱키는 서버 공개키로 잠가서 보내요</div></details>${pcKeyHint()}
     ${acctField('acKey', '앱키 <span class="dim">(등록·교체)</span>', '', 'type="password" autocomplete="off"')}
     ${acctField('acSec', '시크릿', '', 'type="password" autocomplete="off"')}
     ${acctField('acExp', '만료일', '', 'type="date"')}
@@ -2634,6 +2644,7 @@ $('gear').addEventListener('click', openSetup);
 $('reload').addEventListener('click', () => load(true));
 document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sv]'); if (b) { stratSub = b.dataset.sv; ls('soxl2_strat_sub', stratSub); render(); } });
 document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-mode]'); if (b) { MODE = b.dataset.mode; ls('soxl2.mode', MODE); view = MODE === 'manage' ? 'm_ops' : 'home'; render(); window.scrollTo({ top: 0 }); } });
+document.addEventListener('click', (ev) => { const gs = ev.target.closest && ev.target.closest('[data-act="go-set"]'); if (gs) { view = 'strat'; stratSub = 'acct'; ls(LS.view, view); render(); window.scrollTo({ top: 0 }); } });
 document.addEventListener('click', (ev) => { const g = ev.target.closest && ev.target.closest('[data-act="go-acct"]'); if (g) { view = 'acct'; ls(LS.view, view); render(); window.scrollTo({ top: 0 }); } });
 $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { view = b.dataset.v; ls(LS.view, view); render(); window.scrollTo({ top: 0 }); } });
 // ───────── v2.01 (RC344) 멀티유저: 관리자 [내 계좌 | 관리] · 사용자 = 자기 계좌만 ─────────
@@ -2748,6 +2759,16 @@ function liveNews() {
   });
   return out.join('');
 }
+// v2.02o (관리자 01-02 14:08): 계좌가 없을 때 '처음 시작' 순서 카드 (지금 할 단계 강조)
+function startCard(me) {
+  const hasOwner = me && me.owners && me.owners.length;
+  const steps = [['명의자 등록', '계좌 주인 이름 (본인·가족)'], ['계좌 등록 (모의)', '전략·시드만 · 앱키 없이 시작해도 돼요'], ['며칠 지켜보기', '새벽 주문 계산·결과를 앱에서 확인'], ['앱키 넣고 실전', '계좌 바꾸기 › 앱키 → 조회 전용 → 실전']];
+  const cur = hasOwner ? 1 : 0;
+  return `<div class="card start"><div class="todo-h">🚀 처음 시작 <span class="dim">순서대로 하면 돼요</span></div>${steps.map((x, i) =>
+    `<div class="stp${i === cur ? ' now' : i < cur ? ' done' : ''}"><span class="stn">${i < cur ? '✓' : i + 1}</span><div><b>${x[0]}</b><small>${x[1]}</small></div></div>`).join('')}
+    <button class="newbtn" data-act="go-set">설정 › 계좌설정으로 가기 ›</button>
+    <div class="tiny dim">모르는 용어는 안내 탭 맨 아래 '용어'</div></div>`;
+}
 function viewUserHome() {
   const s = muSumInfo(), L = parseLive(data.tabs['현재']), S = L && L.sess, me = muMe();
   const sc = sessionCard(L, s.day), newDay = !!sc.newDay, lastD = String(s.day || '').slice(5);
@@ -2770,7 +2791,7 @@ function viewUserHome() {
   const o = parseOrders(data.tabs['주문']); const v1 = o ? o.orders.filter((x) => !EXTK(x)) : [];
   const nF = v1.filter((x) => num(x.fqty) > 0).length;
   const acc = `<button class="card osum" data-act="go-acct"><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 주문` : '오늘 주문'}</b> · ${v1.length ? `${v1.length}건 · 체결 ${nF}건` : '없음'}</span><span class="dim">계좌 탭 ›</span></button>`;
-  const none = muAcctRows(data.tabs).length ? '' : `<div class="card empty">아직 계좌가 없어요<br><span class="dim">설정 › 계좌설정에서 명의자와 계좌를 등록하세요</span></div>`;
+  const none = muAcctRows(data.tabs).length ? '' : startCard(me);
   return `${band}${liveNews()}${todoC}${none}${acc}`;
 }
 // ── 사용자 설정 = [계좌설정 | 백테스트] ──
@@ -2822,13 +2843,17 @@ function viewGuide() {
   const tax = `<div class="card gd"><div class="gd-h"><b>양도세 안내</b></div>
     ${taxRow('세율', '양도차익의 22% (지방소득세 포함)')}
     ${taxRow('기본공제', '1인당 연 250만 원 · 모든 해외주식 손익을 합쳐서')}
-    ${taxRow('계산', '그해 1~12월 실현손익 − 손실 · 결제일 기준 (연말 마지막 거래는 다음 해로 잡힐 수 있어요)')}
+    ${taxRow('계산', '그해 1~12월 실현손익 (이익과 손실을 합친 값) · 결제일 기준 (연말 마지막 거래는 다음 해로 잡힐 수 있어요)')}
     ${taxRow('신고·납부', '다음 해 5월 본인이 직접 · 증권사 신고대행 서비스도 있어요')}
     <div class="gd-note">이 앱은 세금을 신고·납부하지 않아요.<br>백테스트의 양도세는 전략별 참고치예요.</div></div>`;
+  // v2.02o (관리자 01-02 14:08): 용어
+  const W = [['LOC', '장마감 지정가 주문 · 종가가 내가 정한 가격 이하(매수)·이상(매도)일 때만 종가로 체결'], ['평단', '가진 주식의 평균 매수 가격'], ['시드', '이 계좌 전략에 쓰는 돈'], ['분할수 · 회차', '시드를 몇 번에 나눠 살지 · 지금 몇 번째 매수인지'], ['올인', '분할수만큼 다 사서 현금을 거의 다 쓴 상태'],
+    ['모의 · 조회 전용 · 실전', '모의 = 계산만 / 조회 전용 = 증권사 잔고만 읽고 주문은 계산만 / 실전 = 실제 주문'], ['장부 맞춤', '회차가 끝난 날 장부를 실제 현금으로 다시 맞추는 것'], ['애프터장 · 데이장', '미국 정규장 뒤 거래 시간 · 한국 낮 시간 거래']];
+  const words = `<div class="card gd"><div class="gd-h"><b>용어</b></div>${W.map((w) => `<div class="gd-r"><span>${w[0]}</span><div>${w[1]}</div></div>`).join('')}</div>`;
   const flow = [['①', '명의자·계좌 등록', '명의자 → 계좌 · 전략·시드·앱키'], ['②', '장마감 전 자동 주문', '파이썬 계산 · LOC 전송'], ['③', '장마감 뒤 확인·보정', '공식 종가 대조'], ['④', '앱에서 결과 확인', '주문·체결·손익']];
   const struct = `<div class="card gd"><div class="gd-h"><b>운용 구조</b></div><div class="gflow">${flow.map((f, i) => `<div class="gf"><span class="gfn">${f[0]}</span><b>${esc(f[1])}</b><span class="dim tiny">${esc(f[2])}</span></div>${i < flow.length - 1 ? '<span class="gfa">→</span>' : ''}`).join('')}</div></div>`;
   return struct + ``
-    + `<div class="${ks.length > 1 ? 'gdg' : ''}">${ks.map(card).join('')}</div>` + risk + tax;
+    + `<div class="${ks.length > 1 ? 'gdg' : ''}">${ks.map(card).join('')}</div>` + risk + tax + words;
 }
 function viewUserStrat() {
   if (stratSub !== 'bt') stratSub = 'acct';
@@ -2850,9 +2875,9 @@ function muOwnerCard() {
     ${me.accts && muMyAcctCount() >= me.accts ? `<div class="tiny dim pad">계좌 수 한도(${me.accts}개)가 차서 명의자를 더 등록할 수 없어요 · 늘리려면 관리자에게</div>` : '<button class="newbtn" data-act="ow-new">＋ 명의자 등록</button>'}</div>`;
 }
 async function muOwnerNew(uid) {
-  const oid = (prompt('명의자 ID (영문 대문자·숫자 1~12자, 등록 뒤 고정)\n예: MOM, YUN2') || '').trim().toUpperCase(); if (!oid) return;
-  const name = (prompt('표시 이름 (언제든 바꿀 수 있음)', oid) || '').trim();
-  const b = { op: 'owner_new', oid, name }; if (uid) b.uid = uid;
+  // v2.02o (관리자 01-02 14:08): 이름만 받음 · 명의자 ID는 Apps Script가 자동으로 정함 (등록 뒤 고정)
+  const name = (prompt('명의자 이름 (계좌 주인 · 예: 본인, 엄마, 김철수)\n나중에 바꿀 수 있어요') || '').trim(); if (!name) return;
+  const b = { op: 'owner_new', oid: '', name }; if (uid) b.uid = uid;
   const j = await v1Post(b).catch(() => null);
   if (!j || !j.ok) { alert(MU_ERR[(j && j.error) || ''] || '등록 못 함 (' + ((j && j.error) || '연결') + ')'); return; }
   load(false);
