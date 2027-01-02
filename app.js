@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02r';
+const APP_VER = 'v2.02s';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -955,6 +955,9 @@ function realizedSection(owner) {
   const mine = R.filter((r) => r.owner === owner && (colOf(r) || r.v1 != null)).map((r) => ({ ...r, kind: colOf(r) || ETC }));
   if (mine.some((r) => r.kind === ETC && r.v1 != null)) cols = cols.concat([ETC]);
   const many = cols.length > 2;
+  // v2.02s (관리자 01-02 14:34): 🗡 암살자 칸 = 그 사용자 계좌에 암살자 거래가 한 번이라도 있을 때만
+  const uidOf = (o) => (ROLE === 'user' ? 'ME' : (muOwnerMap()[o] || 'ADMIN'));
+  const X = R.some((r) => r.asn != null && uidOf(r.owner) === uidOf(owner)), XC = X ? ' rz-x' : '';
   const L = parseLive(data.tabs['현재']);
   const today = (L && L.sess && L.sess.day) || (mine[0] && mine[0].day) || isoD(new Date());
   const wkOf = (d) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
@@ -970,9 +973,9 @@ function realizedSection(owner) {
   const ext = (list) => { const xs = list.filter((r) => r.oth != null); const v = xs.length ? xs.reduce((a, r) => a + r.oth, 0) : null;
     const as = list.filter((r) => r.asn != null); const av = as.length ? as.reduce((a, r) => a + r.asn, 0) : null;
     return `<span class="rz-ext">${av == null ? '<span class="dim">-</span>' : esc(D0(av))}</span>`; };   // v12.30d: 암살자 몫만   // 달러 단위
-  const line = (lab, list, cls) => `<div class="rz-r rz-n${cols.length} rz-x${cls ? ' ' + cls : ''}"><span>${lab}</span>${cols.map((c) => cell(list, c)).join('')}${tot(list)}${ext(list)}</div>`;
+  const line = (lab, list, cls) => `<div class="rz-r rz-n${cols.length}${XC}${cls ? ' ' + cls : ''}"><span>${lab}</span>${cols.map((c) => cell(list, c)).join('')}${tot(list)}${X ? ext(list) : ''}</div>`;
   const sec = (t) => `<div class="rz-sec tiny dim">${esc(t)}</div>`;
-  const hasV1 = (list) => list.some((r) => r.v1 != null || r.asn != null);   // v12.30d: 암살자만 있는 날도 줄
+  const hasV1 = (list) => list.some((r) => r.v1 != null || (X && r.asn != null));   // v12.30d: 암살자만 있는 날도 줄
   let h = line('누적', mine, 'rz-cum');
   const days = [...new Set(mine.filter((r) => wkOf(r.day) === curW).map((r) => r.day))].sort().reverse()
     .filter((d) => hasV1(mine.filter((r) => r.day === d)));
@@ -989,8 +992,8 @@ function realizedSection(owner) {
     .filter((y) => hasV1(mine.filter((r) => r.day.slice(0, 4) === y)));
   if (years.length) h += sec('지난 해') + years.map((y) => line(y + '년', mine.filter((r) => r.day.slice(0, 4) === y))).join('');
   return `<div class="card rz-card"><div class="acct-h"><b>실현 손익</b></div>
-    <div class="rz-r rz-h rz-n${cols.length} rz-x"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : setAcct(c) ? NAME(c) : c)}</span>`).join('')}<span><span class="rz-sub">V1 매도분</span>합계</span><span class="rz-ext">🗡 암살자</span></div>${h}
-    <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 · 수수료 무료 계좌) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만 · 🗡 암살자 = 같은 계좌 암살자 거래 손익${ROLE === 'user' ? '' : '(K 12-28부터 · S·O·C·G 12-01부터)'}${many ? ' · 3칸부터 달러 단위' : ''}${cols.includes(ETC) ? ' · 그 외 = 해지 등 지금 목록에 없는 계좌' : ''}</div></div>`;
+    <div class="rz-r rz-h rz-n${cols.length}${XC}"><span>기간</span>${cols.map((c) => `<span>${esc(c === ETC ? ETC : setAcct(c) ? NAME(c) : c)}</span>`).join('')}<span><span class="rz-sub">V1 매도분</span>합계</span>${X ? '<span class="rz-ext">🗡 암살자</span>' : ''}</div>${h}
+    <div class="tiny dim mt8">메리츠 방식(매도금액 − 원가 · 수수료 무료 계좌) · 판 게 없는 날·주·달은 줄 없음 · 합계는 V1만${X ? ` · 🗡 암살자 = 같은 계좌 암살자 거래 손익${ROLE === 'user' ? '' : '(K 12-28부터 · S·O·C·G 12-01부터)'}` : ''}${many ? ' · 3칸부터 달러 단위' : ''}${cols.includes(ETC) ? ' · 그 외 = 해지 등 지금 목록에 없는 계좌' : ''}</div></div>`;
 }
 let ownerTab = '';   // v12.18n: '전체' 탭 없음 — 앱을 열면 첫 명의자(K)부터
 const OWN_ORDER = ['K', 'O', 'S', 'C', 'G'];
