@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02k';
+const APP_VER = 'v2.02l';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2111,9 +2111,8 @@ function syncSeg(uid) {
 }
 function syncBox(id) {
   const m = syncOf(id);
-  const who = ROLE === 'admin' && view === 'm_set' ? ` · ${esc(syncUidOf(id) === 'ADMIN' ? '관리자' : syncUidOf(id))} 설정 (관리 › 사용자에서 바꿈)` : '';
-  return m === '자동' ? `<div class="syncu mt8">🌱 <b>장부 맞춤 · 자동</b><span class="tiny dim">${who}</span><br><span class="tiny dim">매도로 V1 보유가 0주가 된 날, 장부를 현금 잔액으로 새로 시작해요 (다음 거래일부터) · 그날 알림으로 알려 드려요</span></div>`
-    : `<div class="syncu mt8">🔔 <b>장부 맞춤 · 알림만</b><span class="tiny dim">${who}</span><br><span class="tiny dim">매도로 보유가 0주가 된 날, 장부와 현금 잔액 차이만 알려 드려요 · 맞추려면 위 '새로 시작으로 저장'</span></div>`;
+  return m === '자동' ? `<div class="syncu mt8">🌱 <b>장부 맞춤 · 자동</b><br><span class="tiny dim">매도로 V1 보유가 0주가 된 날, 장부를 현금 잔액으로 새로 시작해요 (다음 거래일부터) · 그날 알림으로 알려 드려요</span></div>`
+    : `<div class="syncu mt8">🔔 <b>장부 맞춤 · 알림만</b><br><span class="tiny dim">매도로 보유가 0주가 된 날, 장부와 현금 잔액 차이만 알려 드려요 · 맞추려면 위 '새로 시작으로 저장'</span></div>`;
 }
 function acctMsg(t) { const m = $('acMsg'); if (m) m.textContent = t; }
 async function acctAct(what, d) {
