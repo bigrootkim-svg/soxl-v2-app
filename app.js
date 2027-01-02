@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02l';
+const APP_VER = 'v2.02m';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2824,7 +2824,7 @@ function viewGuide() {
     ${taxRow('기본공제', '1인당 연 250만 원 · 모든 해외주식 손익을 합쳐서')}
     ${taxRow('계산', '그해 1~12월 실현손익 − 손실 · 결제일 기준 (연말 마지막 거래는 다음 해로 잡힐 수 있어요)')}
     ${taxRow('신고·납부', '다음 해 5월 본인이 직접 · 증권사 신고대행 서비스도 있어요')}
-    <div class="gd-note">이 앱은 세금을 신고·납부하지 않아요. 백테스트의 양도세는 전략별 참고치이고, 실제 세금은 다른 계좌·종목 손익까지 합쳐 계산돼요. 자세한 건 세무사와 상의하세요.</div></div>`;
+    <div class="gd-note">이 앱은 세금을 신고·납부하지 않아요.<br>백테스트의 양도세는 전략별 참고치예요.</div></div>`;
   const flow = [['①', '명의자·계좌 등록', '명의자 → 계좌 · 전략·시드·앱키'], ['②', '장마감 전 자동 주문', '파이썬 계산 · LOC 전송'], ['③', '장마감 뒤 확인·보정', '공식 종가 대조'], ['④', '앱에서 결과 확인', '주문·체결·손익']];
   const struct = `<div class="card gd"><div class="gd-h"><b>운용 구조</b></div><div class="gflow">${flow.map((f, i) => `<div class="gf"><span class="gfn">${f[0]}</span><b>${esc(f[1])}</b><span class="dim tiny">${esc(f[2])}</span></div>${i < flow.length - 1 ? '<span class="gfa">→</span>' : ''}`).join('')}</div></div>`;
   return struct + ``
