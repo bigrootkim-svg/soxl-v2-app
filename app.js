@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02o';
+const APP_VER = 'v2.02p';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -1941,9 +1941,17 @@ function acctDlg() {
   if (!d) { d = document.createElement('dialog'); d.id = 'acctDlg'; d.className = 'acctdlg'; document.body.appendChild(d); }
   return d;
 }
-function muOwnerSelect(cur) {   // 사용자: 내가 등록한 명의자만
-  const os = muMe().owners;
-  return `<label>명의자<select id="acOwner"><option value="">골라 주세요</option>${os.map((o) => `<option value="${esc(o.id)}"${o.id === cur ? ' selected' : ''}>${esc(o.name)} (${esc(o.id)})</option>`).join('')}</select></label>`;
+// v2.02p (관리자 01-02 14:26): 명의자 = 등록된 명의자 중에서 고름 (관리자도). 화면엔 이름만.
+function muOwnerSelect(cur) {
+  let os = muMe().owners.slice();
+  if (ROLE !== 'user' && view === 'm_set') {   // 관리 › 설정: 모든 명의자
+    const nm = {}; muRows('소유자보기').slice(1).forEach((r) => { const id = String(r[0] || '').trim(); if (id) nm[id] = String(r[1] || '').trim() || id; });
+    muAcctRows(FULL && FULL.tabs).forEach((r) => { const id = muAcctOwner(r); if (id && !nm[id]) nm[id] = id; });
+    os = Object.keys(nm).map((id) => ({ id, name: nm[id] }));
+  }
+  if (cur && !os.some((o) => o.id === cur)) os.push({ id: cur, name: cur });
+  const opt = os.map((o) => `<option value="${esc(o.id)}"${o.id === cur ? ' selected' : ''}>${esc(o.name)}</option>`).join('');
+  return `<label>명의자<select id="acOwner"><option value="">${os.length ? '골라 주세요' : '먼저 명의자를 등록하세요'}</option>${opt}</select></label>`;
 }
 function acctField(id, label, val, attr) { return `<label>${label}<input id="${id}" value="${esc(val || '')}" ${attr || ''}></label>`; }
 function acctNextId() {   // v12.25g
@@ -1961,7 +1969,7 @@ function acctOpenNew() {
     <div class="acgrid"><div>
     ${acctField('acName', '이름 <span class="dim">(언제든 바꿀 수 있음)</span>', '', 'maxlength="24"')}
     </div><div>
-    ${ROLE === 'user' ? muOwnerSelect('') : acctField('acOwner', '명의자 <span class="dim">(같은 명의자끼리 묶어 봄 · 비우면 이름)</span>', '', 'maxlength="12" placeholder="비우면 이름으로"')}
+    ${muOwnerSelect('')}
     </div></div>
     <div class="acgrid"><div>
     <div class="two">${acctField('acBal', '시드 (USD)', '', 'inputmode="decimal"')}${acctField('acStart', '첫 매매일', first, `type="date" min="${first}"`)}</div>
@@ -2015,7 +2023,7 @@ function acctOpenEdit(id) {   // v12.25e: 계좌에 관한 모든 것을 한 창
     <p class="muted tiny">ID ${esc(id)} (고정 · 기록은 ID로 이어짐)${heldN > 0 ? ' · 보유 ' + esc(held) : ' · 보유 0주'}</p>
     <div class="acgrid"><div>
     <div class="acsec">① 기본</div>
-    <div class="two">${acctField('acName', '이름', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}${ROLE === 'user' ? muOwnerSelect(String(a.owner || '').trim()) : acctField('acOwner', '명의자', String(a.owner || '').trim(), `maxlength="12" placeholder="${esc(OWN(id))}"`)}</div>
+    <div class="two">${acctField('acName', '이름', String(a.name || '').trim(), `maxlength="24" placeholder="${esc(id)}"`)}${muOwnerSelect(String(a.owner || '').trim() || OWN(id))}</div>
     <label>운용 <span class="dim">(꺼짐 = 매수·매도 모두 안 함)</span></label><div class="seg2" id="acUse"><span data-v="켜짐" class="${on ? 'on' : ''}">켜짐</span><span data-v="꺼짐" class="${on ? '' : 'on'}">꺼짐</span></div>${!on && heldN === 0 ? `<div class="acon"><div class="tiny dim">다시 켜면 <b>장부를 새로 시작</b>해요 (보유 0주)</div>
     <div class="two">${acctField('acOnSeed', '시드 (USD)', lvSeed == null ? '' : String(lvSeed), 'inputmode="decimal"')}${acctField('acOnStart', '첫 매매일', first, `type="date" min="${first}"`)}</div></div>` : ''}
     <label>전략</label><div class="seg2${heldN > 0 ? ' dis' : ''}" id="acKind">${[...new Set(muKinds().concat([a.kind]).filter(Boolean))].map((k) => `<span data-v="${k}" class="${a.kind === k ? 'on' : ''}">${k}</span>`).join('')}</div>${lock}
@@ -2150,7 +2158,7 @@ async function acctAct(what, d) {
     const bal = (($('acBal') || {}).value || '').trim(), rate = (($('acRate') || {}).value || '0').trim();
     if (!/^\d{1,8}(\.\d{1,2})?$/.test(bal)) return acctMsg(ACCT_ERR.BAL);
     if (!/^\d{1,3}(\.\d{1,2})?$/.test(rate) || +rate > 100) return acctMsg(ACCT_ERR.RATE);
-    if (ROLE === 'user' && !(($('acOwner') || {}).value || '')) return acctMsg('명의자를 고르세요 (없으면 먼저 명의자 등록)');
+    if (!(($('acOwner') || {}).value || '')) return acctMsg('명의자를 고르세요 (없으면 먼저 명의자 등록)');
     body = { op: 'acct_new', id, name: (($('acName') || {}).value || '').trim(), kind: segVal('acKind'), use: '켜짐', start, bal, rate: rate + '%', splits: +segVal('acSplit') || undefined, expiry: expIn, cipher, live: !!(cipher && expIn), owner: ((($('acOwner') || {}).value || '').trim() || (($('acName') || {}).value || '').trim()).replace(/\s+/g, '').slice(0, 12) };   // v12.25j: 명의자 비우면 이름
   } else if (what === 'edit') {
     const kind = segVal('acKind');
