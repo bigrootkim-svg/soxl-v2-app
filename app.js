@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02a';
+const APP_VER = 'v2.02b';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2594,7 +2594,7 @@ $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('but
 // 사용자 키로 받은 자료는 Apps Script가 이미 걸러서 보냄(다른 사람 줄 없음). 관리자 '내 계좌'는 앱에서 관리자 명의자 계좌만 남겨 보여 줌.
 function muTabs() {
   if (ROLE === 'user') return [['guide', '📘', '안내'], ['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];   // v2.01r (운용자 01-01 23:50): 오늘 앞에 전략 개요
-  if (MODE === 'manage') return [['m_sum', '◎', '한눈에'], ['m_users', '👥', '사용자'], ['m_all', '▤', '계좌 전체'], ['m_ops', '⏱', '운용'], ['m_set', '⚙', '설정']];
+  if (MODE === 'manage') return [['m_ops', '⏱', '운용'], ['m_sum', '◎', '한눈에'], ['m_users', '👥', '사용자'], ['m_all', '▤', '계좌 전체'], ['m_set', '⚙', '설정']];   // v2.02b (관리자 01-02 09:32): 운용을 한눈에 앞으로
   return [['guide', '📘', '안내'], ['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];   // v2.02a (관리자 01-02 09:23): 내 계좌도 안내 탭
 }
 // v2.02a (관리자 01-02 09:15): 관리자 '내 계좌' = 사용자(프로) 화면과 같게 (한도 없음 · 백테스트 IBS3·TAIL · 안내 탭 없음, 운영 정보는 '관리'로)
