@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02f';
+const APP_VER = 'v2.02g';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2221,7 +2221,7 @@ async function pairFromHash() {
     const r = await fetch(url, { method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'pair', t }) });
     const j = await r.json();
     if (!j.ok || !j.k) { banner('연결 링크가 지났거나 이미 쓰였어요 — 새 링크를 만드세요', true); return true; }
-    ls(LS.url, url); ls(LS.key, j.k); ls(LS.cache, null); FULL = null; ROLE = j.role === 'user' ? 'user' : 'admin'; ls('soxl2.role', ROLE); banner('연결됐어요 ✓'); setTimeout(() => banner(''), 3000);
+    ls(LS.url, url); ls(LS.key, j.k); ls(LS.cache, null); FULL = null; ROLE = j.role === 'user' ? 'user' : 'admin'; ls('soxl2.role', ROLE); banner(matchMedia('(display-mode: standalone)').matches || /Mobi/.test(navigator.userAgent) ? '연결됐어요 ✓' : '연결됐어요 ✓ · 주소창 오른쪽 설치 아이콘을 누르면 PC 앱으로 쓸 수 있어요'); setTimeout(() => banner(''), 8000);
   } catch (e) { banner('연결이 안 됩니다', true); }
   return true;
 }
@@ -2670,13 +2670,15 @@ function muFilterRows(tabs, ok) {   // Apps Script muFilter_ 와 같은 규칙 (
 function OWNNM(oid) { if (!UV()) return oid; const o = muMe().owners.find((x) => String(x.id) === String(oid)); return (o && String(o.name || '').trim()) || oid; }
 function muMe() {
   if (MINE()) return muMeAdmin();
-  const rows = muRows('내정보'); const o = { uid: '', name: '', grade: '', cap: 0, accts: 0, kinds: ['IBS3', 'TAIL'], splits: null, consentVer: '', consent: '', owners: [] };
+  const rows = muRows('내정보'); const o = { uid: '', name: '', grade: '', cap: 0, accts: 0, kinds: ['IBS3', 'TAIL'], splits: null, consentVer: '', consent: '', owners: [], devs: [], devMax: 0 };
   rows.forEach((r) => {
     if (r[0] === '내정보') Object.assign(o, { uid: r[1], name: r[2], grade: r[3] });
     if (r[0] === '한도') { o.cap = num(r[1]) || 0; o.accts = num(r[2]) || 0; o.kinds = String(r[3] || '').split(',').filter(Boolean); o.splits = {};
       String(r[4] || '').split(';').forEach((p) => { const m = /^(IBS3|TAIL):([\d,]+)$/.exec(p.trim()); if (m) o.splits[m[1]] = m[2].split(',').map(Number); }); }
     if (r[0] === '동의문구') { o.consentVer = r[1]; o.consent = r[2]; }
     if (r[0] === '소유자') o.owners.push({ id: r[1], name: r[2] });
+    if (r[0] === '기기수') o.devMax = num(r[1]) || 0;   // v2.02g: 1회용 PC 연결 링크
+    if (r[0] === '기기') o.devs.push({ n: String(r[1]), label: r[2], at: r[3], how: r[4], me: r[5] === '이 기기' });
   });
   return o;
 }
@@ -2809,7 +2811,7 @@ function viewUserStrat() {
   const seg = `<div class="subseg">${B('acct', '계좌설정')}${B('bt', '백테스트')}</div>`;
   if (stratSub === 'bt') return seg + viewBt();
   const st = parseSet(data.tabs['설정']);
-  return seg + muOwnerCard() + (st ? acctList(st, null) : '<div class="card empty">설정을 아직 받지 못했어요</div>');
+  return seg + muOwnerCard() + (st ? acctList(st, null) : '<div class="card empty">설정을 아직 받지 못했어요</div>') + pcCard();
 }
 function muMyAcctCount() { const st = parseSet(data.tabs['설정']); return st && st.acct ? st.acct.length : 0; }
 function muOwnerCard() {
@@ -2882,6 +2884,44 @@ function viewMSum() {
     <div class="card edtip">단계·파이썬 대조는 <b>운용</b>, 전략 조건·백테스트는 <b>설정</b>, 모든 계좌는 <b>계좌 전체</b>에서 봐요</div>`;
 }
 let muLinkShow = null;   // { uid, link }
+// v2.02g (관리자 01-02 10:33 "'1회용 PC 연결 링크' 방식"): 휴대폰에서 10분·1번 쓰는 링크 → PC에서 열면 그 PC가 기기로 추가(휴대폰은 그대로). 기기 최대 2대.
+let pcLink = null;   // { link, until }
+const DEVLB = (d) => (/PC/.test(d.label) ? '💻 PC' : '📱 ' + (d.label || '기본 기기'));
+const MMDD = (iso) => { const t = Date.parse(iso || ''); if (!isFinite(t)) return ''; const k = new Date(t + 9 * 3600e3); return `${String(k.getUTCMonth() + 1).padStart(2, '0')}-${String(k.getUTCDate()).padStart(2, '0')}`; };
+function pcCard() {
+  const me = muMe(), admin = MINE();
+  const live = pcLink && Date.now() < pcLink.until;
+  const devs = admin ? [] : me.devs, max = me.devMax || 2, full = !admin && devs.length >= max;
+  const until = live ? (() => { const k = new Date(pcLink.until + 9 * 3600e3); return `${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`; })() : '';
+  const box = live ? `<div class="linkbox"><div class="tiny dim">${until}까지 · 한 번만 · PC에서 열면 연결돼요</div><input readonly value="${esc(pcLink.link)}"><div class="row">${navigator.share ? '<button class="mini" data-act="pc-share">보내기 (카톡·메일)</button>' : ''}<button class="mini" data-act="pc-copy">복사</button></div></div>` : '';
+  const list = devs.map((d) => `<div class="r"><span><b>${esc(DEVLB(d))}</b>${d.me ? ' <span class="dim">(이 기기)</span>' : ''}<span class="tiny dim blk">${esc(MMDD(d.at))} 연결 · ${esc(d.how || '')}</span></span>${d.me ? '' : `<button class="mini warnb" data-act="dev-del" data-n="${esc(d.n)}" data-l="${esc(DEVLB(d))}">끊기</button>`}</div>`).join('');
+  return `<div class="sec">💻 PC 연결 <span class="dim">${admin ? '관리자 키 그대로' : `기기 최대 ${max}대`}</span></div><div class="card rows">
+    <div class="tiny dim pad">PC에서 앱키를 붙여 넣으면 편해요 · 링크를 카톡 '나에게 보내기'나 메일로 PC에 보내 여세요 · ${admin ? '관리자 키가 그 PC에도 들어가요' : '휴대폰은 그대로 연결돼 있어요'}</div>
+    ${full ? `<div class="tiny t-warn pad">기기 ${max}대가 모두 연결돼 있어요 · 새로 연결하려면 한 대를 끊으세요</div>` : live ? box : '<button class="newbtn" data-act="pc-link">PC 연결 링크 만들기 <span class="dim tiny">(10분 · 1번)</span></button>'}
+    ${list ? `<div class="tiny dim pad">연결된 기기 ${devs.length}/${max}</div>${list}` : ''}</div>`;
+}
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'pc-link') {
+    const j = await v1Post({ op: 'pc_link' }).catch(() => null);
+    if (!j || !j.ok) { alert(j && j.error === 'DEVICE_FULL' ? `기기 ${j.max || 2}대가 모두 연결돼 있어요 — 한 대를 끊은 뒤 다시` : j && j.error === 'NO_DATA_URL' ? '데이터 주소가 아직 없어요 — 앱을 한 번 새로 고친 뒤 다시' : '링크를 못 만들었어요 (' + ((j && j.error) || '연결') + ') — Apps Script 새 버전 배포가 필요할 수 있어요'); return; }
+    pcLink = { link: j.link, until: Date.parse(j.until || '') || Date.now() + 10 * 60e3 }; render();
+    if (navigator.share) { try { await navigator.share({ title: 'SOXL V2 PC 연결', url: j.link }); } catch (e) { /* 취소 */ } }
+    return;
+  }
+  if (a === 'pc-copy') { try { await navigator.clipboard.writeText(pcLink.link); banner('복사했어요'); setTimeout(() => banner(''), 2000); } catch (e) { alert(pcLink.link); } return; }
+  if (a === 'pc-share') { try { await navigator.share({ title: 'SOXL V2 PC 연결', url: pcLink.link }); } catch (e) { /* 취소 */ } return; }
+  if (a === 'dev-del') {
+    const uid = b.dataset.u || '';
+    if (!confirm(`${uid ? uid + ' · ' : ''}${b.dataset.l} 연결을 끊을까요?\n그 기기에서는 앱이 안 열려요 (다시 연결하려면 새 링크).`)) return;
+    const body = { op: 'dev_del', n: b.dataset.n }; if (uid) body.uid = uid;
+    const j = await v1Post(body).catch(() => null);
+    if (!j || !j.ok) { alert(j && j.error === 'THIS_DEVICE' ? '지금 쓰고 있는 기기는 끊을 수 없어요' : '끊지 못했어요 (' + ((j && j.error) || '연결') + ')'); return; }
+    banner('연결을 끊었어요'); setTimeout(() => banner(''), 2000); load(false);
+  }
+});
+function muDevsOf(uid) { return muRows('기기보기').slice(1).filter((r) => r[0] === uid).map((r) => ({ n: String(r[1]), label: r[2], at: r[3], how: r[4] })); }
 function viewMUsers() {
   const us = muUsers(), st = muStat(), om = muOwnerMap(), G = muGrades();
   const owners = (uid) => Object.keys(om).filter((o) => om[o] === uid);
@@ -2894,12 +2934,13 @@ function viewMUsers() {
     return `<div class="card ucard${u.state === '중지' ? ' sim' : ''}"><div class="acct-h"><span><b>${esc(u.uid)}</b></span><span class="chips">${chip(u.state === '사용' ? 'ok' : 'bad', u.state)}${chip('skip', u.grade)}${u.link === '연결됨' ? '' : chip('warn', '연결 전')}</span></div>
       <div class="dim small">계좌 ${b.n} · 실전 ${b.live} (시드 ${USD0(b.seed)}) · 잔액 ${USD0(b.bal)}</div>
       <div class="lims">${lim}</div>
+      ${(() => { const ds = muDevsOf(u.uid); return ds.length ? `<div class="dim small mt8">기기 ${ds.length}/2 ${ds.map((d) => `<span class="owtag">${esc(DEVLB(d))} <span class="tiny">${esc(MMDD(d.at))}</span><button class="owx" data-act="dev-del" data-u="${esc(u.uid)}" data-n="${esc(d.n)}" data-l="${esc(DEVLB(d))}" aria-label="기기 끊기">✕</button></span>`).join(' ')}</div>` : ''; })()}
       <div class="dim small mt8">명의자 ${owners(u.uid).map((o) => `<span class="owtag">${esc(o)} <span class="tiny">계좌 ${cnt[o] || 0}</span><button class="owx${cnt[o] ? ' off' : ''}" data-act="ow-del" data-o="${esc(o)}" data-n="${esc(o)}" data-c="${cnt[o] || 0}" aria-label="${esc(o)} 삭제">✕</button></span>`).join(' ') || '없음'} <button class="mini" data-act="ow-new" data-u="${esc(u.uid)}">＋ 명의자</button> <button class="mini" data-act="ow-move" data-u="${esc(u.uid)}">명의자 옮겨 오기</button></div>
       <div class="row mt8"><button class="mini" data-act="mu-grade" data-u="${esc(u.uid)}" data-g="${esc(u.grade)}">등급 바꾸기</button><button class="mini" data-act="mu-pair" data-u="${esc(u.uid)}">연결 링크 ${u.link === '연결됨' ? '다시' : ''} 만들기</button>
       <button class="mini ${u.state === '사용' ? 'warnb' : ''}" data-act="mu-state" data-u="${esc(u.uid)}" data-s="${u.state === '사용' ? '중지' : '사용'}">${u.state === '사용' ? '중지' : '다시 사용'}</button></div>${link}</div>`; };
   const gcard = `<div class="sec">등급 기본값 <span class="dim">사용자를 만들거나 등급을 바꿀 때 채워 주는 값 · 누르면 바꿈</span></div><div class="card rows">${Object.keys(G).map((k) =>
     `<div class="r"><span><b>${esc(k)}</b></span><span class="lims">${Object.keys(F).map((f) => `<span class="lim" data-act="gr-set" data-g="${esc(k)}" data-f="${f}" data-v="${esc(G[k][f] || '')}">${F[f]} <b>${esc(f === 'cap' ? USD0(num(G[k][f]) || 0) : G[k][f] || '-')}</b></span>`).join('')}</span></div>`).join('')}</div>`;
-  return `${muPendCards(us)}${muInviteCard()}<div class="sec">사용자 <span class="dim">사람마다 키 1개</span></div>${us.filter((u) => u.state !== '대기').map(card).join('') || '<div class="card empty">아직 사용자가 없어요</div>'}
+  return `${muPendCards(us)}${muInviteCard()}<div class="sec">사용자 <span class="dim">기기 최대 2대 (기본 1 + PC 1)</span></div>${us.filter((u) => u.state !== '대기').map(card).join('') || '<div class="card empty">아직 사용자가 없어요</div>'}
     <button class="card newbtn" data-act="mu-new">＋ 사용자 바로 만들기 <span class="dim tiny">(신청 없이 · 개인 연결 링크)</span></button>${gcard}
     <div class="card edtip">관리자 밑 명의자: ${owners('ADMIN').map(esc).join(', ') || '(사용자에게 맡기지 않은 명의자는 모두 관리자 것)'}</div>`;
 }
@@ -3027,7 +3068,7 @@ function muPendCards(us) {
   return `<div class="sec t-warn">승인 대기 ${nw.length + dv.length}건</div>${nw.map((u) => `<div class="card ucard"><div class="acct-h"><span><b>${esc(u.uid)}</b> <span class="dim tiny">가입 신청 ${esc(String(u.made).slice(5, 16).replace('T', ' '))}</span></span></div>
     <div class="row mt8"><button class="mini" data-act="ap-new" data-u="${esc(u.uid)}" data-g="비기너">승인 · 비기너</button><button class="mini" data-act="ap-new" data-u="${esc(u.uid)}" data-g="프로">승인 · 프로</button><button class="mini warnb" data-act="ap-no" data-u="${esc(u.uid)}">거절</button></div></div>`).join('')}
     ${dv.map((u) => `<div class="card ucard"><div class="acct-h"><span><b>${esc(u.uid)}</b> <span class="dim tiny">새 휴대폰 연결 신청</span></span></div>
-    <div class="tiny dim">승인하면 예전 휴대폰은 끊겨요</div><div class="row mt8"><button class="mini" data-act="ap-dev" data-u="${esc(u.uid)}">기기 승인</button><button class="mini warnb" data-act="ap-no" data-u="${esc(u.uid)}">거절</button></div></div>`).join('')}`;
+    <div class="tiny dim">승인하면 기본 기기가 이 휴대폰으로 바뀌어요 (예전 휴대폰은 끊기고 PC는 그대로)</div><div class="row mt8"><button class="mini" data-act="ap-dev" data-u="${esc(u.uid)}">기기 승인</button><button class="mini warnb" data-act="ap-no" data-u="${esc(u.uid)}">거절</button></div></div>`).join('')}`;
 }
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest && ev.target.closest('[data-act], #jMode span'); if (!b) return;
