@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.01zb';
+const APP_VER = 'v2.02a';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -427,7 +427,7 @@ function flowInner(S) {   // v12.24b: 지금 시각까지 선이 차오름 · �
   const n0 = c + (16 - (EARLY_CLOSE[S.day] || 16)) * 60;   // v12.24n: 조기 마감일도 프리장(NY 04:00)·정규장(09:30)은 평소 시각 — 평소 마감 시각에서 계산
   // v12.30j (서버 RC333): 장마감 뒤 = 공식 종가 확정(보통 T+17분, 늦어도 T+30분) → 후처리·D:G·사후 대조·보정 → 하루 마감(약 T+20분)
   let steps = [['프리장', n0 - 720], ['정규장', n0 - 390], ['사전점검', pre != null ? pre : c - 2], ['LOC 주문', c - 1], ['장마감', c], ['공식 종가', c + 17, '~'], ['하루 마감', c + 20, '~']];
-  if (ROLE === 'user') steps = steps.slice(1, 5);   // v2.01o (운용자 01-01 23:31): 사용자 = 정규장 → 장마감
+  if (UV()) steps = steps.slice(1, 5);   // v2.01o (운용자 01-01 23:31): 사용자 = 정규장 → 장마감
   const ph = S.phase;
   let t = null;   // 지금 = 장마감 기준 분 (−720 … +255)
   if (['프리장', '정규장', '애프터장'].includes(ph)) {
@@ -447,7 +447,7 @@ function flowInner(S) {   // v12.24b: 지금 시각까지 선이 차오름 · �
 function dayFlow(S) {   // 프리장 → 정규장 → 사전점검 → LOC 주문 → 장마감 → 하루 마감 (시각은 장마감 시각에서 계산 = 서머타임 자동)
   const inner = flowInner(S); if (!inner) return '';
   FLOW_S = S;
-  return `<div class="flow${ROLE === 'user' ? ' f4' : ''}" id="dayflow">${inner}</div>`;
+  return `<div class="flow${UV() ? ' f4' : ''}" id="dayflow">${inner}</div>`;
 }
 setInterval(() => { const el = document.getElementById('dayflow'); if (el && FLOW_S) el.innerHTML = flowInner(FLOW_S); }, 30000);
 // v12.26c (preview): 원본을 쓰지 않는 설치 — 서버가 '요약'에 ['원본 사용', '안 함']을 쓰면 원본 관련 표시를 모두 숨김
@@ -2282,7 +2282,7 @@ function rwBasis(lr, L) {
 function btSplitHead(b, kind) {
   const sp = b.split, live = sp ? (sp['l' + kind] || btSplit(kind)) : btSplit(kind), used = sp ? (sp[kind] || live) : live;
   const name = `<span>${esc(kind)}</span>`;
-  if (ROLE === 'user') return used ? `<span class="bts-h">${name}<span class="spn2">분할 ${esc(used)}회</span></span>` : name;   // v2.01d: 사용자는 보기만 (백테스트 값은 관리자 공통)
+  if (UV()) return used ? `<span class="bts-h">${name}<span class="spn2">분할 ${esc(used)}회</span></span>` : name;   // v2.01d: 사용자는 보기만 (백테스트 값은 관리자 공통)
   if (!live) return name;   // v12.29e: 백테스트 탭에 '분할수' 줄이 아직 없어도(서버가 다시 게시하기 전) 버튼은 보임
   const pend = btsPend[kind];
   if (pend && (Date.now() - pend.at > 30 * 60e3 || pend.v === used)) { delete btsPend[kind]; ls('soxl2_bts_pend', JSON.stringify(btsPend)); }
@@ -2396,7 +2396,7 @@ function viewBt() {
   const fake = (c) => /^배수 /.test(c.key) && /^\(?빈칸\)?$/.test(c.a.trim()) && /^1(\.0+)?$/.test(c.b.trim());
   b.changes = b.changes.filter((c) => !fake(c));
   const no = NOORIG(); if (no) { b.tabErr = false; b.changes = []; }
-  const UB = ROLE === 'user';   // 사용자: 시작일·분할수는 보기만 (관리자 공통)
+  const UB = UV();   // v2.02a: 관리자 내 계좌도 보기만 (바꾸기는 관리 › 설정 › 백테스트)   // 사용자: 시작일·분할수는 보기만 (관리자 공통)
   const BK = btKinds(), ONE = BK.length === 1 ? BK[0] : null;   // v2.01h: 비기너 IBS3만, 프로 둘 다
   if (ONE) b.changes = b.changes.filter((c) => c.kind === ONE);
   const n = b.changes.length;
@@ -2502,7 +2502,7 @@ function raw(tab) {
   return `<div class="card scroll"><table class="raw">${rows.map((r) => '<tr>' + r.map((x) => `<td>${esc(/^-?\d+\.\d{3,}$/.test(String(x)) ? P(x) : x)}</td>`).join('') + '</tr>').join('')}</table></div>`;
 }
 
-const VIEWS = { guide: () => viewGuide(), home: () => (ROLE === 'user' ? viewUserHome() : viewHome()), ord: viewAccounts, acct: viewAccounts, py: viewHome, strat: () => (ROLE === 'user' ? viewUserStrat() : viewStrat()), hist: viewHome,
+const VIEWS = { guide: () => viewGuide(), home: () => (UV() ? viewUserHome() : viewHome()), ord: viewAccounts, acct: viewAccounts, py: viewHome, strat: () => (UV() ? viewUserStrat() : viewStrat()), hist: viewHome,
   m_sum: () => viewMSum(), m_users: () => viewMUsers(), m_all: viewAccounts, m_ops: viewHome, m_set: viewStrat };   // v12.23d: 기록 탭 없앰 (옛 기억값 hist → 오늘)   // v12.23a: 파이썬 탭 없앰 (옛 기억값 py → 오늘)
 function showVer() {
   let srv = ''; try { srv = String((parseSummary(data.tabs['요약']) || {}).server || ''); } catch (e) { srv = ''; }
@@ -2595,8 +2595,11 @@ $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('but
 function muTabs() {
   if (ROLE === 'user') return [['guide', '📘', '안내'], ['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];   // v2.01r (운용자 01-01 23:50): 오늘 앞에 전략 개요
   if (MODE === 'manage') return [['m_sum', '◎', '한눈에'], ['m_users', '👥', '사용자'], ['m_all', '▤', '계좌 전체'], ['m_ops', '⏱', '운용'], ['m_set', '⚙', '설정']];
-  return [['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];
+  return [['guide', '📘', '안내'], ['home', '◉', '오늘'], ['acct', '▤', '계좌'], ['strat', '⚙', '설정']];   // v2.02a (관리자 01-02 09:23): 내 계좌도 안내 탭
 }
+// v2.02a (관리자 01-02 09:15): 관리자 '내 계좌' = 사용자(프로) 화면과 같게 (한도 없음 · 백테스트 IBS3·TAIL · 안내 탭 없음, 운영 정보는 '관리'로)
+function MINE() { return ROLE === 'admin' && MODE !== 'manage'; }
+function UV() { return ROLE === 'user' || MINE(); }
 function muRows(name) { return (FULL && FULL.tabs && FULL.tabs[name]) || []; }
 function muOwnerMap() { const m = {}; muRows('소유자보기').slice(1).forEach((r) => { if (r[0]) m[String(r[0])] = String(r[2] || 'ADMIN'); }); return m; }
 function muAcctOwner(r) { return String(r[8] || '').trim() || String(r[0] || '').trim().slice(0, 1); }
@@ -2635,8 +2638,9 @@ function muFilterRows(tabs, ok) {   // Apps Script muFilter_ 와 같은 규칙 (
 }
 // 사용자: '내정보' 탭 = [내정보, uid, 이름, 등급] / [한도, 총투자, 계좌수, 전략, 분할수] / [동의문구, 판, 글] / [명의자, id, 이름]…
 // v2.01y (운용자 01-02 01:18): 명의자는 화면에 이름만 (ID는 뒤에서 관리용) — 사용자 화면은 '내정보' 명의자 이름, 없으면 ID
-function OWNNM(oid) { if (ROLE !== 'user') return oid; const o = muMe().owners.find((x) => String(x.id) === String(oid)); return (o && String(o.name || '').trim()) || oid; }
+function OWNNM(oid) { if (!UV()) return oid; const o = muMe().owners.find((x) => String(x.id) === String(oid)); return (o && String(o.name || '').trim()) || oid; }
 function muMe() {
+  if (MINE()) return muMeAdmin();
   const rows = muRows('내정보'); const o = { uid: '', name: '', grade: '', cap: 0, accts: 0, kinds: ['IBS3', 'TAIL'], splits: null, consentVer: '', consent: '', owners: [] };
   rows.forEach((r) => {
     if (r[0] === '내정보') Object.assign(o, { uid: r[1], name: r[2], grade: r[3] });
@@ -2646,6 +2650,16 @@ function muMe() {
     if (r[0] === '소유자') o.owners.push({ id: r[1], name: r[2] });
   });
   return o;
+}
+function muMeAdmin() {   // 관리자 본인 = 한도 없음, 명의자 = 관리자 밑 명의자(소유자보기) + 관리자 계좌의 명의자
+  const om = muOwnerMap(), nm = {}, ids = [];
+  const extra = [];   // 순서 = 계좌목록 순서(등록 순), 계좌 없는 명의자는 뒤에
+  muRows('소유자보기').slice(1).forEach((r) => { const id = String(r[0] || '').trim(); if (id && (String(r[2] || 'ADMIN') === 'ADMIN')) { nm[id] = String(r[1] || '').trim() || id; extra.push(id); } });
+  muAcctRows(FULL && FULL.tabs).forEach((r) => { const id = muAcctOwner(r); if (id && (om[id] || 'ADMIN') === 'ADMIN' && !ids.includes(id)) ids.push(id); });
+  const first = {}; muAcctRows(FULL && FULL.tabs).forEach((r) => { const o = muAcctOwner(r), k = acctIx(String(r[0] || '').trim()); if (first[o] == null || k < first[o]) first[o] = k; });
+  ids.sort((x, y) => (first[x] ?? 1e9) - (first[y] ?? 1e9));
+  extra.forEach((id) => { if (!ids.includes(id)) ids.push(id); });
+  return { uid: '관리자', name: '관리자', grade: '', cap: 0, accts: 0, kinds: ['IBS3', 'TAIL'], splits: null, consentVer: '', consent: '', owners: ids.map((id) => ({ id, name: nm[id] || id })) };
 }
 function muSplitChoices(kind) { if (ROLE === 'user') { const L = muMe().splits; if (L && L[kind]) return L[kind]; } return SPLIT_CH[kind] || []; }
 function muKinds() { return ROLE === 'user' ? muMe().kinds : ['IBS3', 'TAIL']; }
