@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02b';
+const APP_VER = 'v2.02c';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -535,17 +535,20 @@ function viewHome() {
       const rs = byOwner[ow], bad = rs.some((r) => r.st === '부족'), n = Math.min(...rs.map((r) => num(r.n)).filter((v) => v != null));
       const bal = L.accts.filter((a) => a.owner === ow);
       const det = bal.filter((a) => a.kind !== 'FUND').map((a) => `${a.id && bal.length > 2 ? NAME(a.id) : a.kind} 잔액 ${USD0(a.tot)}`).join(' · ');   // v12.24c: FUND(암살자 2호기)는 앱에서 뺌
-      todo.push({ k: bad ? 'bad' : 'warn', tag: '이체', t: `${ow} 예수금 ${isFinite(n) ? n + '회분' : ''} — 23:50 전에 이체 ${bad ? '필요' : '권장'}`, d: det });
+      todo.push({ k: bad ? 'bad' : 'warn', owner: ow, tag: '이체', t: `${ow} 예수금 ${isFinite(n) ? n + '회분' : ''} — 23:50 전에 이체 ${bad ? '필요' : '권장'}`, d: det });
     });
-    L.cash.filter((c) => c.short > 0).forEach((c) => todo.push({ k: 'bad', tag: '부족', t: `${c.id ? NAME(c.id) : c.owner + '_' + String(c.kind).slice(0, 1)} 오늘 예상 매수에 ${USDC(c.short)} 부족 — 23:50 전 이체`, d: `주문가능 ${USDC(c.able)}` }));
+    L.cash.filter((c) => c.short > 0).forEach((c) => todo.push({ k: 'bad', code: c.id || '', owner: c.owner, tag: '부족', t: `${c.id ? NAME(c.id) : c.owner + '_' + String(c.kind).slice(0, 1)} 오늘 예상 매수에 ${USDC(c.short)} 부족 — 23:50 전 이체`, d: `주문가능 ${USDC(c.able)}` }));
   }
   fixTodo().forEach((x) => todo.push(x));
   const pre = newDay ? `지난 거래일(${lastD}) ` : '';
   if (!newDay) problems.forEach((b) => todo.push({ k: b.kind, tag: b.kind === 'bad' ? '차단' : '확인', t: `${pre}${stageName(b)}`, d: koWhy(b.reason, b.code) }));
   if (!newDay) Object.keys(s.accounts).sort().forEach((a) => (s.accounts[a] || []).forEach((r) => { if (r.kind === 'bad' || r.kind === 'warn')
-    todo.push({ k: r.kind, tag: r.kind === 'bad' ? '차단' : '확인', t: `${a} ${pre}${stageName({ name: r.stage })}`, d: koWhy(r.reason, r.code) }); }));
-  const todoC = todo.length ? `<div class="card todo"><div class="todo-h">👉 할 일 <span class="dim">${todo.length}건</span></div>${todo.map((x) =>
-    `<div class="ti"><span class="chip s-${x.k}">${esc(x.tag)}</span><div><b>${esc(x.t)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</div></div>`).join('')}</div>` : '';
+    todo.push({ k: r.kind, code: a, tag: r.kind === 'bad' ? '차단' : '확인', t: `${a} ${pre}${stageName({ name: r.stage })}`, d: koWhy(r.reason, r.code) }); }));
+  // v2.02c (관리자 01-02 09:41): 관리 › 운용 할 일 = 사용자 · 명의자를 같이 (계좌 없는 단계 문제 = 전체)
+  const whoOf = (x) => { if (!(ROLE === 'admin' && MODE === 'manage')) return ''; const ow0 = x.code ? OWN(x.code) : (x.owner || ''); if (!ow0) return '전체';
+    const u = muOwnerMap()[ow0] || 'ADMIN'; return `${u === 'ADMIN' ? '관리자' : u} · ${ow0}`; };
+  const todoC = todo.length ? `<div class="card todo"><div class="todo-h">👉 할 일 <span class="dim">${todo.length}건</span></div>${todo.map((x) => { const w = whoOf(x);
+    return `<div class="ti"><span class="chip s-${x.k}">${esc(x.tag)}</span><div>${w ? `<span class="who">${esc(w)}</span>` : ''}<b>${esc(x.t)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</div></div>`; }).join('')}</div>` : '';
   // 3. 한눈에 (선택한 명의자)
   const ow = ownerTab;
   const la = L ? L.accts.filter((a) => a.owner === ow && a.kind !== 'FUND') : [];
@@ -605,7 +608,8 @@ function viewHome() {
   // v12.25o (운용자 12-25 22:09 "오늘탭 계좌가 필요하나? 계좌탭과 중복"): 계좌 카드·명의자 버튼 뺌 → 주문 요약 한 줄(누르면 계좌 탭)
   const allV1 = o ? o.orders.filter((x) => !EXTK(x)) : [];
   const nF = allV1.filter((x) => num(x.fqty) > 0).length, nSim = allV1.filter((x) => /모의/.test(String(x.st))).length, nU = allV1.length - nF - nSim;
-  const acc = `<button class="card osum" data-act="go-acct"><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 주문` : '오늘 주문'}</b> · ${allV1.length ? `${allV1.length}건 · 체결 ${nF}건${nU ? ` · 미체결 ${nU}건` : ''}${nSim ? ` · 모의 ${nSim}건` : ''}` : '없음'}</span><span class="dim">계좌 탭 ›</span></button>`;
+  const MG = ROLE === 'admin' && MODE === 'manage';   // v2.02c (관리자 01-02 09:35): 관리 › 운용 = 시스템 점검판 (주문·계좌는 내 계좌 › 계좌, 관리 › 계좌 전체)
+  const acc = MG ? '' : `<button class="card osum" data-act="go-acct"><span><b>${newDay ? `지난 거래일(${esc(lastD)}) 주문` : '오늘 주문'}</b> · ${allV1.length ? `${allV1.length}건 · 체결 ${nF}건${nU ? ` · 미체결 ${nU}건` : ''}${nSim ? ` · 모의 ${nSim}건` : ''}` : '없음'}</span><span class="dim">계좌 탭 ›</span></button>`;
   if (newDay) {   // v12.30b: 프리장부터 '오늘' = 새 거래일 — 지난 거래일은 한 줄(누르면 주문·단계 펼침), 문제가 있었던 날만 색과 함께 맨 위
     const pw = [];
     problems.forEach((b) => pw.push({ k: b.kind, t: stageName(b), d: koWhy(b.reason, b.code) }));
@@ -617,7 +621,7 @@ function viewHome() {
       return `<div class="pv-a"><b>${esc(NAME(a))}</b>${v.length ? v.map((y) => oline(y, y.st === '미체결' ? closeTxt : '')).join('') : '<div class="dim small pad">V1 주문 없음</div>'}${ccHtml(a)}${extHtml(byAcct[a])}</div>`; }).join('') || '<div class="dim small pad">V1 주문 없음</div>';
     const why = pw.length ? `<div class="pv-why">${pw.map((x) => `<div class="ti"><span class="chip s-${x.k}">${x.k === 'bad' ? '차단' : '확인'}</span><div><b>${esc(x.t)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</div></div>`).join('')}</div>` : '';
     const prevC = `<details class="card pvday c-${pk}"${pk === 'ok' ? '' : ' open'}><summary><span><b>지난 거래일 ${esc(lastD)}</b> · <span class="t-${pk}">${esc(word)}</span> · 주문 ${allV1.length}건${allV1.length ? ` 체결 ${nF}` : ''}${nSim ? ` · 모의 ${nSim}` : ''}</span><span class="caret">▾</span></summary>
-      ${why}<div class="ol-h first">주문</div>${ordHtml}<div class="ol-h">단계 <span class="dim">끝난 시각(한국)</span></div><ul class="tl">${st.map(li).join('')}</ul></details>`;
+      ${why}${MG ? '' : `<div class="ol-h first">주문</div>${ordHtml}`}<div class="ol-h${MG && !why ? ' first' : ''}">단계 <span class="dim">끝난 시각(한국)</span></div><ul class="tl">${st.map(li).join('')}</ul></details>`;
     return pk === 'ok' ? `${band}${todoC}${prevC}` : `${band}${prevC}${todoC}`;
   }
   return `${band}${todoC}${tiles}${acc}${tl}`;
@@ -1307,8 +1311,8 @@ function fixTodo() {           // 오늘 탭 할 일
   const f = parseFix(); if (!f || !fixOpen(f)) return [];
   const out = [], e = fixEnd(f.day), k = e ? kstParts(e) : null, until = k ? `${k.hh}:${k.mi}` : '';
   f.need.forEach((x) => { if (!f.trades.some((t) => t.code.slice(0, 6) === x.code.slice(0, 6) && t.side === x.side))
-    out.push({ k: 'bad', tag: '수동 매매', t: `${NAME(x.code)} 수동 ${x.side} ${Q(x.q) || x.q + '주'} · 기준가 ${P(f.close)}`, d: `확정 종가 대조 ${x.why} — 애프터장·데이장 ${until} 전까지` }); });
-  f.trades.forEach((x) => { if (!fixAnswered(x.no)) out.push({ k: 'warn', tag: '답 필요', t: `${NAME(x.code)} 수동 ${x.side} ${Q(x.q) || x.q + '주'} @${P(x.px)} — ${KIND(x.code)}분으로 넣을까요?`, d: '계좌 탭 카드에서 고르세요' }); });
+    out.push({ k: 'bad', code: x.code, tag: '수동 매매', t: `${NAME(x.code)} 수동 ${x.side} ${Q(x.q) || x.q + '주'} · 기준가 ${P(f.close)}`, d: `확정 종가 대조 ${x.why} — 애프터장·데이장 ${until} 전까지` }); });
+  f.trades.forEach((x) => { if (!fixAnswered(x.no)) out.push({ k: 'warn', code: x.code, tag: '답 필요', t: `${NAME(x.code)} 수동 ${x.side} ${Q(x.q) || x.q + '주'} @${P(x.px)} — ${KIND(x.code)}분으로 넣을까요?`, d: '계좌 탭 카드에서 고르세요' }); });
   return out;
 }
 async function ccYes(b) {
@@ -2587,7 +2591,7 @@ $('forget').addEventListener('click', () => { [LS.url, LS.key, LS.cache, 'soxl2.
 $('gear').addEventListener('click', openSetup);
 $('reload').addEventListener('click', () => load(true));
 document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sv]'); if (b) { stratSub = b.dataset.sv; ls('soxl2_strat_sub', stratSub); render(); } });
-document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-mode]'); if (b) { MODE = b.dataset.mode; ls('soxl2.mode', MODE); view = MODE === 'manage' ? 'm_sum' : 'home'; render(); window.scrollTo({ top: 0 }); } });
+document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-mode]'); if (b) { MODE = b.dataset.mode; ls('soxl2.mode', MODE); view = MODE === 'manage' ? 'm_ops' : 'home'; render(); window.scrollTo({ top: 0 }); } });
 document.addEventListener('click', (ev) => { const g = ev.target.closest && ev.target.closest('[data-act="go-acct"]'); if (g) { view = 'acct'; ls(LS.view, view); render(); window.scrollTo({ top: 0 }); } });
 $('tabbar').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { view = b.dataset.v; ls(LS.view, view); render(); window.scrollTo({ top: 0 }); } });
 // ───────── v2.01 (RC344) 멀티유저: 관리자 [내 계좌 | 관리] · 사용자 = 자기 계좌만 ─────────
@@ -3027,7 +3031,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pageshow', (ev) => { if (ev.persisted) { view = muTabs()[0][0]; render(); window.scrollTo({ top: 0 }); } });
 
-view = MODE === 'manage' && ROLE === 'admin' ? 'm_sum' : 'home';   // v12.23m: 앱을 처음 띄우면 늘 오늘 탭부터(운용자 12-23 15:51), 띄운 뒤 바꾸는 건 그대로
+view = MODE === 'manage' && ROLE === 'admin' ? 'm_ops' : 'home';   // v12.23m: 앱을 처음 띄우면 늘 오늘 탭부터(운용자 12-23 15:51), 띄운 뒤 바꾸는 건 그대로
 try { const c = JSON.parse(ls(LS.cache) || 'null'); if (c && c.tabs) { FULL = clean(c); sub('마지막 받은 화면'); } } catch (e) {}
 render();
 pairFromHash().then((w) => { if (w !== 'wait') load(true); });
