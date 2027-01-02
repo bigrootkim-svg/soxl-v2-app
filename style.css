@@ -932,3 +932,5 @@ button.wide{width:100%;margin-top:12px}
 
 .ti .who{display:block;font-size:11px;color:var(--mute,#8a93a6);margin-bottom:1px}
 .kexp{white-space:nowrap}
+
+.pchint{margin:8px 0;padding:8px 10px;border:1px solid var(--line,#345);border-left:3px solid #4aa3ff;border-radius:8px;background:rgba(74,163,255,.08);font-size:12.5px;line-height:1.45}
