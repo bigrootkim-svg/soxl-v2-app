@@ -1,7 +1,7 @@
 'use strict';
 // SOXL V1 휴대폰 앱 (읽기 전용). 데이터 주소·비밀키는 이 기기 localStorage에만 저장.
 const ALLOWED = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-const APP_VER = 'v2.02w';
+const APP_VER = 'v2.02x';
 function USD0(v) { return '$' + Math.round(Number(v)).toLocaleString('en-US'); }
 function lbl2(t) {   // v12.18u: '항목 (설명)' → 설명은 아래 작은 줄 (좁은 폰에서 줄 넘김 방지)
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(t || ''));
@@ -2824,20 +2824,20 @@ function viewUserHome() {
 // ── 사용자 설정 = [계좌설정 | 백테스트] ──
 // v2.01r (운용자 01-01 23:50): 사용자 '전략' 탭 — 쓸 수 있는 전략(비기너 IBS3, 프로 IBS3·TAIL)의 주요 개요
 const GUIDE = {
-  IBS3: { t: 'IBS3', sub: '눌린 날 종가 분할 매수 · 평단 위 전량 매도', tag: '비기너·프로',
+  IBS3: { t: '운용 전략 : IBS3', sub: '눌린 날 종가 분할 매수 · 평단 위 전량 매도', tag: '비기너·프로',
     rows: [['종목', 'SOXL(미국 반도체 3배 ETF)'],
       ['매수 시점', '종가가 하루 범위 아래쪽(IBS 낮음)이거나 크게 밀린 날 · 장마감 직전 LOC(종가 지정가)'],
       ['매수 금액', '@MULT'],
       ['매도', '@SELL'],
-      ['정리', '@CUT']],
-    note: '잦은 매수 · 짧은 보유', strong: '강세(양봉 정배열)일' },
-  TAIL: { t: 'TAIL', sub: '장중 급락일 아래꼬리 가격 매수 · 짧은 익절', tag: '프로',
+      ['강제 매도', '@CUT'], ['월평균 매수', '@BPM'], ['예수금 평균', '@CASH']],
+    note: '', strong: '강세(양봉 정배열)일' },
+  TAIL: { t: '운용 전략 : TAIL', sub: '장중 급락일 아래꼬리 가격 매수 · 짧은 익절', tag: '프로',
     rows: [['종목', 'SOXL(미국 반도체 3배 ETF)'],
       ['매수 시점', '장중 급락 후 저가 근처에 머문 날 · 저가에 가까운 가격의 LOC'],
       ['매수 금액', '@MULT'],
       ['매도', '@SELL'],
-      ['정리', '@CUT']],
-    note: '큰 첫 매수 · 짧은 보유 · 큰 변동', strong: '강세(양봉 정배열·긴 아랫꼬리)일' } };
+      ['강제 매도', '@CUT'], ['월평균 매수', '@BPM'], ['예수금 평균', '@CASH']],
+    note: '', strong: '강세(양봉 정배열·긴 아랫꼬리)일' } };
 // v2.01s (운용자 01-02 00:11): 숫자는 고정값이 아니라 '설정' 탭의 그 전략 값(② 조건·③ 배수)에서
 const GUIDE_DEF = { IBS3: { AE3: '0%', AE4: '3%', AF3: '25', m: ['2', '1.5', '1'] }, TAIL: { AE3: '2%', AE4: '6%', AF3: '10', m: ['3', '1'] } };
 function guideVals(k) {
@@ -2853,13 +2853,16 @@ function guideVals(k) {
   const base = `평단 +${tp}%에 전량 LOC 매도`;
   const sell = base + ` · ${GUIDE[k].strong} 평단 +${sp}%`;
   const cut = `올인 후 ${p(cv('AF3'))}거래일 경과 시 그날 종가로 전량 정리 · 손실 가능`;
-  return { '@MULT': mult, '@SELL': sell, '@CUT': cut };
+  // v2.02x (관리자 01-02 21:51): 백테스트 기준 월평균 매수·예수금 평균 ('백테스트' 탭 성과 요약의 파이썬 칸 = 지금 설정 조건)
+  const b = parseBt(data.tabs && data.tabs['백테스트']), kv = (lab) => { const r = b && b.kpi[lab]; const v = r ? String(r[k === 'IBS3' ? 1 : 3] || '').trim() : ''; return v && v !== '-' ? v : ''; };
+  const bpm = kv('월평균 매수'), cash = kv('예수금 평균');
+  return { '@MULT': mult, '@SELL': sell, '@CUT': cut, '@BPM': bpm ? `${bpm}회 (백테스트)` : '', '@CASH': cash ? `${cash} (백테스트 · 매일 예수금 ÷ 자산)` : '' };
 }
 function viewGuide() {
   const ks = btKinds();
   const card = (k) => { const g = GUIDE[k], V = guideVals(k); return `<div class="card gd"><div class="gd-h"><b>${esc(g.t)}</b></div>
-    <div class="gd-sub">${esc(g.sub)}</div>${g.rows.map((r) => `<div class="gd-r"><span>${esc(r[0])}</span><div>${esc(V[r[1]] || r[1]).replace(/\n/g, '<br>')}</div></div>`).join('')}
-    <div class="gd-note">${esc(g.note)}</div></div>`; };
+    <div class="gd-sub">${esc(g.sub)}</div>${g.rows.filter((r) => !(r[1][0] === '@' && !V[r[1]])).map((r) => `<div class="gd-r"><span>${esc(r[0])}</span><div>${esc(V[r[1]] || r[1]).replace(/\n/g, '<br>')}</div></div>`).join('')}
+    ${g.note ? `<div class="gd-note">${esc(g.note)}</div>` : ''}</div>`; };
   const common = `<div class="card gd"><div class="gd-h"><b>하루 흐름</b></div>
     <div class="gd-r"><span>장마감 전</span><div>마감 약 70초 전 시세로 계산 · LOC 주문 전송 (한국 5:59 · 서머타임 4:59)</div></div>
     <div class="gd-r"><span>장마감 뒤</span><div>공식 종가 확인 · 차이는 애프터장·데이장에서 보정</div></div>
@@ -2875,7 +2878,7 @@ function viewGuide() {
     <div class="gd-note">이 앱은 세금을 신고·납부하지 않아요.<br>백테스트의 양도세는 전략별 참고치예요.</div></div>`;
   // v2.02o (관리자 01-02 14:08): 용어
   const W = [['LOC', '장마감 지정가 주문 · 종가가 내가 정한 가격 이하(매수)·이상(매도)일 때만 종가로 체결'], ['평단', '가진 주식의 평균 매수 가격'], ['시드', '이 계좌 전략에 쓰는 돈'], ['분할수 · 회차', '시드를 몇 번에 나눠 살지 · 지금 몇 번째 매수인지'], ['올인', '분할수만큼 다 사서 현금을 거의 다 쓴 상태'],
-    ['모의 · 조회 전용 · 실전', '모의 = 계산만 / 조회 전용 = 증권사 잔고만 읽고 주문은 계산만 / 실전 = 실제 주문'], ['장부 맞춤', '회차가 끝난 날 장부를 실제 현금으로 다시 맞추는 것'], ['애프터장 · 데이장', '미국 정규장 뒤 거래 시간 · 한국 낮 시간 거래']];
+    ['모의 · 조회 전용 · 실전', '모의 = 계산만 / 조회 전용 = 증권사 잔고만 읽고 주문은 계산만 / 실전 = 실제 주문'], ['장부 맞춤', '회차가 끝난 날(전량 매도) 장부를 실제 현금으로 다시 맞추는 것'], ['회차 새로 시작', '보유 0주일 때 시드·첫 매매일을 다시 정해 1회차부터 다시 시작 · 전략·분할수를 바꾼 뒤에는 꼭 새로 시작'], ['애프터장 · 데이장', '미국 정규장 뒤 거래 시간 · 한국 낮 시간 거래']];
   const words = `<div class="card gd"><div class="gd-h"><b>용어</b></div>${W.map((w) => `<div class="gd-r"><span>${w[0]}</span><div>${w[1]}</div></div>`).join('')}</div>`;
   const flow = [['①', '명의자·계좌 등록', '명의자 → 계좌 · 전략·시드·앱키'], ['②', '장마감 전 자동 주문', '파이썬 계산 · LOC 전송'], ['③', '장마감 뒤 확인·보정', '공식 종가 대조'], ['④', '앱에서 결과 확인', '주문·체결·손익']];
   const struct = `<div class="card gd"><div class="gd-h"><b>운용 구조</b></div><div class="gflow">${flow.map((f, i) => `<div class="gf"><span class="gfn">${f[0]}</span><b>${esc(f[1])}</b><span class="dim tiny">${esc(f[2])}</span></div>${i < flow.length - 1 ? '<span class="gfa">→</span>' : ''}`).join('')}</div></div>`;
